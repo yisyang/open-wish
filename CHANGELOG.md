@@ -2,6 +2,15 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+### Changed
+
+- `ow-review` Bounded correction: a design-level blocker (a missing state, lock, event
+  order or failure path) sends the task straight back to re-planning instead of a
+  correction; two blocked re-reviews still bound other findings. From the game
+  project, where patching hard persistence tasks took three or four review rounds.
+
 ## v1.0.0rc7
 
 From the game project's one-game refactor (2026-11-18/19): its needs and rule docs

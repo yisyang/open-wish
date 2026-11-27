@@ -43,8 +43,7 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
    `ow record-review C-001 --summary "user-visible outcome" --check "command: result"
    [--affected N-003] --handoff FILE` (or `--handoff -` with JSON on stdin; format
    in the `ow-core` artifact reference). Unresolved findings use `--verdict blocked`.
-   Passing needs every task done. If anything changes afterwards (successor work
-   often does), `ow summary C-001` names what made the review stale: record again
+   Passing needs every task done. If anything changes afterwards, `ow summary C-001` names what made the review stale: record again
    with the latest run of the affected checks, reviewing again only what changed.
 7. **Present need → outcome → evidence**, limitations, any `open` items this
    result makes decidable, and the assumptions it proceeded on (Commit progressively
@@ -74,10 +73,8 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
   or for a defect a listed check reveals, and it says which.
 - **What blocks.** A finding blocks when it shows a failure: behavior that violates
   a current need or the acceptance, a risk to money, data, permissions, security or
-  a policy tenet, or a check the acceptance names that is missing or wrong. Show it
-  with a failing run or the
-  inputs that produce it through real entry points; an unproven absence of failure
-  is not a finding. Acceptance or approach wording stricter
+  a policy tenet, or a check the acceptance names that is missing or wrong, shown
+  through real entry points; an unproven absence of failure is not a finding. Acceptance or approach wording stricter
   than its need is corrected in the record, not built. A gap reachable only through
   a non-credible path or a waiting quality (`prerelease` preset), contention a shared
   retry resolves, a missing test the acceptance does not name, an error line in the
@@ -92,9 +89,10 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
 - **Rule contradictions.** A blocker that only a change to a rule can resolve goes
   straight to the human as a decision with its options (Ask through cases in
   `ow-plan`), without a correction first. Work that does not depend on it continues.
-- **Bounded correction.** After two blocked re-reviews of one task, stop correcting
-  it. Split or re-plan it (Reconcile the plan in `ow-plan`), or present the recurring
-  finding to the human as a blocker.
+- **Bounded correction.** A design-level blocker (a missing state, lock, event order
+  or failure path) sends the task straight back to re-planning (Reconcile the plan in
+  `ow-plan`). Otherwise stop correcting after two blocked re-reviews: split or
+  re-plan it, or present the recurring finding to the human as a blocker.
 
 ## Safe to forget
 
