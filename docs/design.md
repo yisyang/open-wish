@@ -105,8 +105,10 @@ active change. Validation establishes existence and structure, not meaning.
 ## Closure and cleanup
 
 `close` preflights every selected change, then records `closed`, `closed_by`
-(`human | fast-forward`, the latter only in fast-forward mode) and `closed_at`. It
-never writes needs. `clean` preflights the batch, then removes only `change.md`,
+(`human | fast-forward | factory`) and `closed_at`. Fast-forward requires its
+explicit mode. Factory closure matches an external decision to a fresh review and
+committed candidate (`factory.py`). Closure leaves needs alone. `clean`
+preflights the batch, then removes only `change.md`,
 `tasks.json` and `review.json`; unknown files or symlinks cause refusal. It rejects
 missing or ignored destinations, destinations inside the batch, closed deferred
 successors and retained reviews that cite the batch, and warns about retained text
@@ -181,12 +183,12 @@ that presets and project policy share; `ow check` rejects unknown presets, two p
 replacing one default, and policy overrides of anything else. `migrations.py` brings older schemas
 forward: for schema-4 projects it drops policy blocks and references whose digests
 match text OW shipped under schema 4 (`assets/migrations/schema-4.json`) and keeps
-and reports everything else; schema-5 projects need only the version bump. In
+and reports everything else. Schema 5 and 6 projects need only the version bump. In
 every case it writes the schema version last. The installer offers interactive multi-select and
 repeatable flags, deduplicates shared paths, stamps each file with the OW version,
 records ownership in `installation.json`, upgrades older files, leaves equal versions
 alone, asks before downgrades, preserves unversioned unrecorded files, and preflights
-every selected harness before writing. Deselection does not uninstall. Schema 6 is
+every selected harness before writing. Deselection does not uninstall. Schema 7 is
 current; `init`, `skills` and project commands reject other schemas before writing.
 When the schema changes, `init` gains a migration from each earlier schema, run after
 a whole-project preflight, and project commands on an older schema direct users to it.

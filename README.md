@@ -21,7 +21,7 @@ last one.
 
 OW takes inspiration from [Spec Kit](https://github.com/github/spec-kit) and
 [OpenSpec](https://github.com/Fission-AI/OpenSpec). OpenWish uses
-**artifact schema 6**.
+**artifact schema 7**.
 
 ## Get started
 
@@ -158,6 +158,11 @@ stale, and `ow summary` names what changed. Linked needs are always recorded as
 affected; `--affected` adds others; every remaining current need is recorded as
 assessed and unaffected. See the [artifact reference](src/openwish/assets/skills/ow-core/artifacts.md).
 
+For an externally governed software factory, `ow factory-handoff` exports a
+fresh review bound to a committed candidate. The factory can record its own
+policy decision with `ow close --by factory`. See the
+[factory integration guide](docs/factory-readiness.md).
+
 ## Size guidance
 
 - Current needs: **24,000 estimated-token soft target** (configurable), never truncated.
@@ -175,8 +180,8 @@ ow init
 Upgrades older integration files, keeps equal versions and local edits, and asks
 before downgrades. Everything under `openwish/` is the project's: OW's own policy and
 artifact reference ship in the `ow-core` skill and upgrade with it, while project
-policy, needs and work are preserved. Projects use artifact schema 6; `ow init`
-migrates schemas 4 and 5 after a whole-project preflight — for schema 4, moving
+policy, needs and work are preserved. Projects use artifact schema 7; `ow init`
+migrates schemas 4 through 6 after a whole-project preflight — for schema 4, moving
 OW-shipped text out of `openwish/` and reporting any edited text it keeps. Other
 schemas are rejected before any write.
 

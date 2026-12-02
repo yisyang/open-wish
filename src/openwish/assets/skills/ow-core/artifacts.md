@@ -1,4 +1,4 @@
-# OW artifact reference — schema 6
+# OW artifact reference — schema 7
 
 Formats and commands. Workflow guidance lives in the skills, starting with `ow-core`;
 project rules live in `openwish/policy.md`. Everything under `openwish/` is the
@@ -7,7 +7,7 @@ Markdown files use TOML frontmatter between `+++` lines.
 
 ```text
 openwish/
-  config.json                 # schema 6, product name, size targets
+  config.json                 # schema 7, product name, size targets
   installation.json           # installer bookkeeping
   policy.md                   # project policy, adding to or overriding ow-core
   needs/N-001.md              # durable intent
@@ -83,6 +83,7 @@ guidance, not a required schema. Scope states **delivers now**, **preserves**,
 - `status`: `open | in-progress | review | closed`. `ow task` moves an open or
   reviewed change to `in-progress`; `record-review` sets `review` (pass) or
   `in-progress` (blocked); `close` sets `closed`, `closed_by` and `closed_at`.
+  Factory closure adds `factory_acceptance`.
 - `mode`: `default | fast-forward`. Changing mode makes a pending review stale.
 - Optional `after = ["C-001"]`: predecessors (existing, acyclic). The change and its
   tasks wait while any predecessor is below the gate: `review` or `closed` status,
@@ -218,7 +219,7 @@ files.
 
 ## Configuration and installation
 
-`config.json`: `version: 6`, `product`, `needs_token_budget` (default 24000, a soft
+`config.json`: `version: 7`, `product`, `needs_token_budget` (default 24000, a soft
 target that warns at 80%), `source_hard_limit` (default 0 = off),
 `successors_wait_for` (`review`, the default, or `acceptance`), `presets` (Presets
 and overrides in `ow-core`), and
@@ -234,6 +235,6 @@ Reinitializing preserves project knowledge and policy, upgrades older skills (th
 reference ships in `ow-core`), leaves equal versions untouched and asks before
 downgrades. `ow skills --harness NAME` uses the same installer.
 
-`ow init` migrates a schema-4 or schema-5 project to schema 6 after preflighting
-it, keeping project-edited text and recorded reviews. Other commands on an older
+`ow init` preflights and migrates schemas 4–6 to 7, keeping project-edited text
+and recorded reviews. Other commands on an older
 schema ask you to run `ow init`.

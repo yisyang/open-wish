@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 
+from .factory import acceptance_errors, candidate_revision, handoff_data
 from .handoff import handoff_content, validate_handoff
 from .model import MODES, TASK_STATES, change_tasks, review_needs
 from .repository import pin_mismatches, product_tree, project_files, repository_snapshot, tree_changes
@@ -70,7 +71,7 @@ def review_inputs(project, key, *, snapshot=None, handoff=()):
     return {
         # Lifecycle and sequencing metadata do not change what was reviewed.
         "change": digest({"meta": {k: v for k, v in change["meta"].items()
-                                   if k not in ("status", "closed_at", "closed_by", "after")},
+                                   if k not in ("status", "closed_at", "closed_by", "factory_acceptance", "after")},
                           "body": change["body"]}),
         # Open items do not bind, so recording a question leaves pending reviews fresh.
         "needs": {nid: digest({"meta": {k: v for k, v in project["needs"][nid]["meta"].items() if k != "open"},
@@ -233,8 +234,13 @@ def validate_review(project, key, *, fresh=True, snapshot=None):
         raise WishError("Review is missing current/linked needs: " + ", ".join(sorted(missing)))
     # Reviews recorded before 1.0.0-rc.3 also digested staged gitlinks; they stay fresh
     # while neither those nor the checkouts change.
-    reasons = stale_reasons(review.get("inputs"), review_inputs(project, key, snapshot=snapshot,
-                                                                 handoff=review["handoff"]),
+    recorded = review.get("inputs")
+    current = review_inputs(project, key, snapshot=snapshot, handoff=review["handoff"])
+    # The schema-7 addition affects closure only, so a version-only migration keeps schema-6 reviews fresh.
+    prior_config = digest({**project["config"], "version": 6})
+    if isinstance(recorded, dict) and recorded.get("config") == prior_config:
+        recorded = {**recorded, "config": current["config"]}
+    reasons = stale_reasons(recorded, current,
                             root=project["root"], legacy_components=digest(snapshot["components"]))
     if reasons:
         raise WishError("Review is stale; refresh affected verification and review before closing. "
@@ -242,12 +248,33 @@ def validate_review(project, key, *, fresh=True, snapshot=None):
     return review
 
 
-def close_changes(project, keys, by):
-    if by not in ("human", "fast-forward"):
-        raise WishError("Closure must be attributed to human or explicit fast-forward.")
+def factory_handoff(project, key, *, snapshot=None):
+    """Export the latest passing review bound to the committed candidate."""
+    require_change(project, key)
+    candidate = candidate_revision(project["root"])
+    review = validate_review(project, key, snapshot=snapshot)
+    if candidate_revision(project["root"]) != candidate:
+        raise WishError("The factory candidate moved during review inspection; export a new handoff.")
+    return handoff_data(key, candidate, review)
+
+
+def close_changes(project, keys, by, *, decision=None):
+    if by not in ("human", "fast-forward", "factory"):
+        raise WishError("Closure must be attributed to human, explicit fast-forward, or factory acceptance.")
+    keys = list(dict.fromkeys(keys))
+    if by == "factory":
+        if len(keys) != 1:
+            raise WishError("Factory acceptance records one decision for one change.")
+        errors = acceptance_errors(decision)
+        if errors:
+            raise WishError(" ".join(errors))
+        meta = require_change(project, keys[0], active=False)["meta"]
+        if meta["status"] == "closed" and meta.get("factory_acceptance") == decision:
+            return []  # Retry after a successful write without replacing the recorded decision.
+    elif decision is not None:
+        raise WishError("A factory decision can only be recorded with --by factory.")
     pending = []
     snapshot = None
-    keys = list(dict.fromkeys(keys))
     for key in keys:
         change = require_change(project, key)
         # Acceptance follows the sequence, so nothing is accepted on top of unaccepted work.
@@ -258,9 +285,16 @@ def close_changes(project, keys, by):
         if by == "fast-forward" and change["meta"]["mode"] != "fast-forward":
             raise WishError(f"{key}: fast-forward closure requires explicitly enabling this change's mode.")
         snapshot = snapshot or repository_snapshot(project["root"])
-        validate_review(project, key, snapshot=snapshot)
+        closure = {}
+        if by == "factory":
+            handoff = factory_handoff(project, key, snapshot=snapshot)
+            if any(decision[field] != handoff[field] for field in ("candidate", "handoff_sha256")):
+                raise WishError(f"{key}: factory decision does not match the current candidate and review.")
+            closure["factory_acceptance"] = decision
+        else:
+            validate_review(project, key, snapshot=snapshot)
         meta, text = change_update(change, status="closed", closed_by=by,
-                                   closed_at=datetime.now(timezone.utc).isoformat())
+                                   closed_at=datetime.now(timezone.utc).isoformat(), **closure)
         pending.append((change, meta, text))
     for change, meta, text in pending:
         write_text(change["path"], text)

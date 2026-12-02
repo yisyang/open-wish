@@ -19,7 +19,7 @@ from .terminal import confirm_downgrade, select_harnesses
 from .trace import mentions, reference_warnings, trace_data
 from .validation import knowledge_warnings, validate
 from .views import status_data, summary
-from .workflow import clean_changes, close_changes, record_review, set_mode, set_task
+from .workflow import clean_changes, close_changes, factory_handoff, record_review, set_mode, set_task
 
 
 def parser():
@@ -87,9 +87,12 @@ def parser():
                              "other current needs are recorded as assessed and unaffected")
     review.add_argument("--verdict", choices=("pass", "blocked"), default="pass")
     review.add_argument("--handoff", help="JSON file (or - for stdin) with a handoff array; required for passing review")
-    close = commands.add_parser("close", help="Close reviewed changes using actual human or delegated acceptance")
+    export = commands.add_parser("factory-handoff", help="Export a fresh review of a committed candidate as JSON")
+    export.add_argument("change")
+    close = commands.add_parser("close", help="Close reviewed changes with human, delegated, or factory acceptance")
     close.add_argument("changes", nargs="+")
-    close.add_argument("--by", choices=("human", "fast-forward"), required=True)
+    close.add_argument("--by", choices=("human", "fast-forward", "factory"), required=True)
+    close.add_argument("--decision", type=Path, help="Factory acceptance JSON from the authorized caller")
     clean = commands.add_parser("clean", help="Dispose closed changes and tasks after preserving useful knowledge")
     clean.add_argument("changes", nargs="+")
     clean.add_argument("--dry-run", action="store_true", help="Validate disposal and preview retained destinations")
@@ -216,7 +219,7 @@ def run(args):
             print(f"{'FAIL' if errors else 'PASS'} (structure and budgets): "
                   f"{len(errors)} errors, {len(warnings)} warnings")
         return 1 if errors else 0
-    project = checked_project(root, code=args.command == "close" or
+    project = checked_project(root, code=args.command in ("close", "factory-handoff") or
                               (args.command == "record-review" and args.verdict == "pass"))
     if args.command == "status":
         data = status_data(project)
@@ -297,8 +300,11 @@ def run(args):
                                handoff=handoff_input(args.handoff))
         print(f"Recorded {args.verdict} review for {args.change}. Affected: {', '.join(record['affected'])}; "
               f"assessed unaffected: {', '.join(record['unaffected']) or 'none'}")
+    elif args.command == "factory-handoff":
+        print(json.dumps(factory_handoff(project, args.change), indent=2, ensure_ascii=False))
     elif args.command == "close":
-        for warning in close_changes(project, args.changes, args.by):
+        decision = read_json(args.decision) if args.decision is not None else None
+        for warning in close_changes(project, args.changes, args.by, decision=decision):
             print("WARN " + warning)
         print("Closed " + ", ".join(args.changes) + "; current needs remain binding.")
     elif args.command == "clean":

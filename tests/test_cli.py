@@ -1,5 +1,6 @@
 import json
 
+from openwish.storage import SCHEMA_VERSION
 from openwish.workflow import clean_changes, close_changes
 
 from tests.support import ProjectCase
@@ -179,12 +180,12 @@ class CliTests(ProjectCase):
 
     def test_unsupported_schema_fails_without_touching_files(self):
         path = self.root / "openwish/config.json"
-        original = path.read_text().replace('"version": 6', '"version": 999')
+        original = path.read_text().replace(f'"version": {SCHEMA_VERSION}', '"version": 999')
         path.write_text(original, encoding="utf-8")
         before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         for args in (("check",), ("init", "--harness", "opencode"),
                      ("skills", "--harness", "opencode"), ("new", "need", "N-001", "--title", "Need")):
-            self.assertIn("expected 6", self.cli(*args, success=False).stderr)
+            self.assertIn(f"expected {SCHEMA_VERSION}", self.cli(*args, success=False).stderr)
         self.assertEqual(before, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
         self.assertEqual(path.read_text(), original)
 

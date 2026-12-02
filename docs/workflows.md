@@ -364,6 +364,7 @@ preserve useful knowledge and clean the closed change:
 | `ow summary C-001` | Inspect the outcome, evidence, and review freshness |
 | `ow close C-001 --by human` | After actual human acceptance and a fresh passing review |
 | `ow close C-001 --by fast-forward` | After a fresh passing review under explicit change-scoped delegation |
+| `ow close C-001 --by factory --decision /path/to/decision.json` | After an authorized factory decision matching the [factory handoff](factory-readiness.md) |
 | `ow clean C-001` | Dispose the closed change after useful knowledge is preserved |
 | `ow clean C-001 --dry-run --json` | Preview removals, retained handoff destinations and reference warnings |
 

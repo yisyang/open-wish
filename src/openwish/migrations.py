@@ -155,9 +155,11 @@ def plan_migration(root):
         if POLICY in writes and any(contained(root, "openwish/changes").glob("*/review.json")):
             notes.append("Recorded reviews digested the old policy and are now stale; refresh any still "
                          "pending before closing.")
-    # Schema 6 records compact source inputs; recorded reviews are left exactly as they are.
-    notes.append("Recorded reviews keep their current inputs; the next recorded review uses the "
-                 "compact source form.")
+    if version < 6:
+        # Recorded reviews are left exactly as they are.
+        notes.append("Recorded reviews keep their current inputs; the next recorded review uses the "
+                     "compact source form.")
+    # Schema 7 adds factory closure metadata. Older changes need no new fields.
     writes["openwish/config.json"] = json.dumps({**config, "version": SCHEMA_VERSION},
                                                 indent=2, ensure_ascii=False) + "\n"
     return {"from": version, "writes": writes, "removals": removals, "notes": notes}

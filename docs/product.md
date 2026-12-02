@@ -97,6 +97,9 @@ contributors; architecture is in [design.md](design.md).
   plan-only requests stop at the plan; technical repairs need no new permission.
 - Humans accept managed results by default. Explicit fast-forward delegates
   acceptance for one change only and never invents confirmation, observations or checks.
+- An external factory may record policy-authorized acceptance for a fresh reviewed
+  Git candidate. Its decision identifies the policy, verifier and durable evidence.
+  The factory enforces authorization and release controls.
 - Coordinated rounds run named changes in isolated worktrees under one record kept
   outside the repository, which the coordinator rereads instead of asking the human
   to resend the brief; consequential results get an independent review, and

@@ -91,6 +91,9 @@ def summary(project, keys):
         if change["status"] == "closed":
             after = (" once the human has responded to the result" if change["closed_by"] == "fast-forward" else "")
             lines.append(f"Closed by {change['closed_by']} at {change['closed_at']}; eligible for cleanup{after}.")
+            if change["closed_by"] == "factory":
+                record = change["factory_acceptance"]
+                lines.append(f"Factory decision: {record['decision']} at {record['candidate']}")
         else:
             lines.extend("WARN " + warning for warning in pin_mismatches(snapshot()))
         lines.append("")

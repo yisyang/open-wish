@@ -4,7 +4,8 @@ from pathlib import Path
 from openwish.integrations import asset, load_manifest
 from openwish.migrations import apply_migration, plan_migration
 from openwish.scaffold import initialize
-from openwish.storage import WishError, read_json, write_json
+from openwish.storage import SCHEMA_VERSION, WishError, read_json, write_json
+from openwish.workflow import digest, validate_review
 
 from tests.support import ProjectCase
 
@@ -59,7 +60,7 @@ class MigrationTests(ProjectCase):
         self.assertFalse((self.root / "openwish/artifacts.md").exists())
         self.assertTrue((self.root / ".agents/skills/ow-core/SKILL.md").is_file())
         self.assertIn("# OW artifact reference", (self.root / ".agents/skills/ow-core/artifacts.md").read_text())
-        self.assertEqual(read_json(self.root / "openwish/config.json")["version"], 6)
+        self.assertEqual(read_json(self.root / "openwish/config.json")["version"], SCHEMA_VERSION)
 
     def test_migration_keeps_project_rules_and_drops_text_ow_now_ships(self):
         self.schema_4(policy=self.adapted_policy())
@@ -77,7 +78,7 @@ class MigrationTests(ProjectCase):
         self.assertIn("## Team rules", notes)
         self.assertFalse((self.root / "openwish/artifacts.md").exists())
         self.assertNotIn("openwish/artifacts.md", load_manifest(self.root)["files"])
-        self.assertEqual(read_json(self.root / "openwish/config.json")["version"], 6)
+        self.assertEqual(read_json(self.root / "openwish/config.json")["version"], SCHEMA_VERSION)
         self.assertEqual(self.cli("check").returncode, 0)
 
     def test_unadapted_policy_becomes_the_project_template(self):
@@ -118,7 +119,7 @@ class MigrationTests(ProjectCase):
         for args in (("check",), ("status",), ("new", "need", "N-009", "--title", "Need")):
             self.assertIn("run 'ow init' to migrate", self.cli(*args, success=False).stderr)
         self.assertEqual(self.files(), before)
-        self.assertIn("Migrated OW schema 4 to 6.", self.cli("init", "--harness", "generic").stdout)
+        self.assertIn(f"Migrated OW schema 4 to {SCHEMA_VERSION}.", self.cli("init", "--harness", "generic").stdout)
 
     def test_apply_writes_the_schema_version_last(self):
         self.schema_4(policy=self.adapted_policy())
@@ -132,7 +133,7 @@ class MigrationTests(ProjectCase):
         finally:
             migrations.write_text = original
         self.assertEqual(order[-1], "config.json")
-        self.assertEqual(json.loads((self.root / "openwish/config.json").read_text())["version"], 6)
+        self.assertEqual(json.loads((self.root / "openwish/config.json").read_text())["version"], SCHEMA_VERSION)
 
     def test_schema_5_migration_only_bumps_the_version_and_notes_compact_inputs(self):
         review = self.schema_5()
@@ -143,7 +144,7 @@ class MigrationTests(ProjectCase):
         self.assertEqual(plan["removals"], [])
         self.assertIn("compact source form", "\n".join(plan["notes"]))
         initialize(self.root, "generic")
-        self.assertEqual(read_json(self.root / "openwish/config.json")["version"], 6)
+        self.assertEqual(read_json(self.root / "openwish/config.json")["version"], SCHEMA_VERSION)
         self.assertEqual(review.read_bytes(), recorded)
         before = self.files()
         self.assertIsNone(initialize(self.root, "generic")["migration"])
@@ -152,3 +153,23 @@ class MigrationTests(ProjectCase):
     def test_schema_5_commands_ask_for_init(self):
         self.schema_5()
         self.assertIn("run 'ow init' to migrate", self.cli("check", success=False).stderr)
+
+    def test_schema_6_upgrade_preserves_the_existing_passing_review(self):
+        self.fixture()
+        self.finish_tasks()
+        review = self.review()
+        config = self.root / "openwish/config.json"
+        old_config = {**read_json(config), "version": 6}
+        write_json(config, old_config)
+        path = self.root / "openwish/changes/C-001/review.json"
+        review["inputs"]["config"] = digest(old_config)
+        write_json(path, review)
+        self.assertIn("run 'ow init' to migrate", self.cli("check", success=False).stderr)
+        before = self.files()
+        initialize(self.root, "generic")
+        self.assertEqual(set(self.files()), set(before))
+        self.assertEqual(path.read_bytes(), before[str(path.relative_to(self.root))])
+        self.assertEqual(validate_review(self.project(), "C-001")["verdict"], "pass")
+        migrated = self.files()
+        self.assertIsNone(initialize(self.root, "generic")["migration"])
+        self.assertEqual(self.files(), migrated)

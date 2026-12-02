@@ -4,6 +4,14 @@ Release notes for OpenWish, newest first. Update this file for every release.
 
 ## Unreleased
 
+### Added
+
+- Add an optional factory integration guide for scoped memory, traceable
+  verification, and promotion of learned improvements.
+- Export a fresh review for a committed candidate with `ow factory-handoff` and
+  record external policy acceptance with `ow close --by factory --decision`.
+  Schema 7 adds factory closure provenance. Run `ow init` to upgrade existing projects.
+
 ### Changed
 
 - `ow-review` Bounded correction: a design-level blocker (a missing state, lock, event

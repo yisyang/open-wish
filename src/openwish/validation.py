@@ -3,6 +3,7 @@
 from datetime import date, datetime
 import re
 
+from .factory import acceptance_errors
 from .model import (CHANGE_STATES, CURRENCY, MODES, RELATIONS, SEQUENCE_GATES, TASK_KINDS, TASK_STATES,
                     topological_order)
 from .presets import preset_errors
@@ -147,13 +148,18 @@ def validate(project):
         require(meta.get("mode") in MODES, f"{key}: invalid mode")
         require(nonempty(record["body"]), f"{key}: purpose, approach, and verification are required")
         if meta.get("status") == "closed":
-            require(meta.get("closed_by") in ("human", "fast-forward"), f"{key}: missing closure provenance")
+            require(meta.get("closed_by") in ("human", "fast-forward", "factory"),
+                    f"{key}: missing closure provenance")
             require(meta.get("closed_by") != "fast-forward" or meta.get("mode") == "fast-forward",
                     f"{key}: fast-forward closure requires explicit change mode")
             try:
                 datetime.fromisoformat(meta.get("closed_at", ""))
             except (TypeError, ValueError):
                 errors.append(f"{key}: closed_at must be an ISO timestamp")
+        if meta.get("status") == "closed" and meta.get("closed_by") == "factory":
+            errors.extend(f"{key}: {error}" for error in acceptance_errors(meta.get("factory_acceptance")))
+        else:
+            require("factory_acceptance" not in meta, f"{key}: factory acceptance requires closure by factory")
 
     task_ids = set()
     for task in project["tasks"]:
