@@ -221,7 +221,8 @@ files.
 
 `config.json`: `version: 7`, `product`, `needs_token_budget` (default 24000, a soft
 target that warns at 80%), `source_hard_limit` (default 0 = off),
-`successors_wait_for` (`review`, the default, or `acceptance`), `presets` (Presets
+`successors_wait_for` (`review`, the default, or `acceptance`), `factory_closure`
+(default `false`), `presets` (Presets
 and overrides in `ow-core`), and
 `code_exceptions` (each with exact `path`, `kind` of `data`, `low-complexity` or
 `generated`, and `reason`). OW artifacts warn at 8,000 estimated tokens (UTF-8
@@ -237,4 +238,4 @@ downgrades. `ow skills --harness NAME` uses the same installer.
 
 `ow init` preflights and migrates schemas 4–6 to 7, keeping project-edited text
 and recorded reviews. Other commands on an older
-schema ask you to run `ow init`.
+schema ask for `ow init`.

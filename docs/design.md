@@ -106,8 +106,8 @@ active change. Validation establishes existence and structure, not meaning.
 
 `close` preflights every selected change, then records `closed`, `closed_by`
 (`human | fast-forward | factory`) and `closed_at`. Fast-forward requires its
-explicit mode. Factory closure matches an external decision to a fresh review and
-committed candidate (`factory.py`). Closure leaves needs alone. `clean`
+explicit mode. Factory closure requires the project's `factory_closure` opt-in and
+matches an external decision to a fresh review and committed candidate (`factory.py`). Closure leaves needs alone. `clean`
 preflights the batch, then removes only `change.md`,
 `tasks.json` and `review.json`; unknown files or symlinks cause refusal. It rejects
 missing or ignored destinations, destinations inside the batch, closed deferred

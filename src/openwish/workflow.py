@@ -248,8 +248,16 @@ def validate_review(project, key, *, fresh=True, snapshot=None):
     return review
 
 
+def require_factory(project):
+    # Humans accept by default; a project opts in to factory acceptance explicitly.
+    if project["config"].get("factory_closure") is not True:
+        raise WishError("Factory acceptance is off for this project; set factory_closure to true "
+                        "in openwish/config.json to allow it.")
+
+
 def factory_handoff(project, key, *, snapshot=None):
     """Export the latest passing review bound to the committed candidate."""
+    require_factory(project)
     require_change(project, key)
     candidate = candidate_revision(project["root"])
     review = validate_review(project, key, snapshot=snapshot)
@@ -263,6 +271,7 @@ def close_changes(project, keys, by, *, decision=None):
         raise WishError("Closure must be attributed to human, explicit fast-forward, or factory acceptance.")
     keys = list(dict.fromkeys(keys))
     if by == "factory":
+        require_factory(project)
         if len(keys) != 1:
             raise WishError("Factory acceptance records one decision for one change.")
         errors = acceptance_errors(decision)

@@ -78,6 +78,8 @@ def validate(project):
             "config: source_hard_limit must be a nonnegative integer (0 disables enforcement)")
     require(config.get("successors_wait_for", "review") in SEQUENCE_GATES,
             "config: successors_wait_for must be review or acceptance")
+    require(type(config.get("factory_closure", False)) is bool,
+            "config: factory_closure must be true or false")
     errors.extend(preset_errors(project))
     exceptions = config.get("code_exceptions")
     require(isinstance(exceptions, list), "config: code_exceptions must be an array")

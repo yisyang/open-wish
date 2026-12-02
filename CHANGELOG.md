@@ -9,7 +9,8 @@ Release notes for OpenWish, newest first. Update this file for every release.
 - Add an optional factory integration guide for scoped memory, traceable
   verification, and promotion of learned improvements.
 - Export a fresh review for a committed candidate with `ow factory-handoff` and
-  record external policy acceptance with `ow close --by factory --decision`.
+  record external policy acceptance with `ow close --by factory --decision`. Both
+  require `"factory_closure": true` in `openwish/config.json`; it is off by default.
   Schema 7 adds factory closure provenance. Run `ow init` to upgrade existing projects.
 
 ### Changed

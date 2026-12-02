@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 
 from openwish.repository import git
-from openwish.storage import write_json
+from openwish.storage import read_json, write_json
 
 from tests.support import ProjectCase
 
@@ -14,7 +14,12 @@ class FactoryTests(ProjectCase):
         evidence = tempfile.TemporaryDirectory()
         self.addCleanup(evidence.cleanup)
         self.decision = Path(evidence.name) / "decision.json"
+        self.set_factory(True)
         self.fixture()
+
+    def set_factory(self, enabled):
+        config = self.root / "openwish/config.json"
+        write_json(config, {**read_json(config), "factory_closure": enabled})
 
     def commit(self, title):
         git(self.root, "-c", "user.name=Factory Tests", "-c", "user.email=tests@example.com",
@@ -92,3 +97,16 @@ class FactoryTests(ProjectCase):
         self.review()
         report = self.cli("factory-handoff", "C-001", success=False)
         self.assertIn("requires a Git repository with a committed candidate", report.stderr)
+
+    def test_factory_acceptance_is_off_unless_the_project_opts_in(self):
+        handoff = self.reviewed_candidate()
+        self.write_decision(handoff)
+        self.set_factory(False)
+        git(self.root, "add", ".")
+        self.commit("Opt out")
+        for args in (("factory-handoff", "C-001"),
+                     ("close", "C-001", "--by", "factory", "--decision", str(self.decision))):
+            self.assertIn("Factory acceptance is off", self.cli(*args, success=False).stderr)
+        self.assertEqual(self.project()["changes"]["C-001"]["meta"]["status"], "review")
+        self.set_factory("yes")
+        self.assertIn("factory_closure must be true or false", self.cli("check", success=False).stdout)

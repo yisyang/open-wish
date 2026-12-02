@@ -158,7 +158,8 @@ stale, and `ow summary` names what changed. Linked needs are always recorded as
 affected; `--affected` adds others; every remaining current need is recorded as
 assessed and unaffected. See the [artifact reference](src/openwish/assets/skills/ow-core/artifacts.md).
 
-For an externally governed software factory, `ow factory-handoff` exports a
+For an externally governed software factory that sets `factory_closure` to
+`true` in `openwish/config.json`, `ow factory-handoff` exports a
 fresh review bound to a committed candidate. The factory can record its own
 policy decision with `ow close --by factory`. See the
 [factory integration guide](docs/factory-readiness.md).

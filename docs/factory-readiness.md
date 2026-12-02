@@ -38,7 +38,10 @@ promotion. [Cognee memory operations](https://github.com/topoteretes/cognee#how-
 
 ## Machine acceptance
 
-1. Use managed delivery for factory changes. In a factory-controlled checkout,
+1. Set `"factory_closure": true` in `openwish/config.json`, under the same
+   protection as factory policy; the setting is off by default, and changing it
+   makes pending reviews stale. Use managed delivery for factory changes. In a
+   factory-controlled checkout,
    commit the candidate, record its passing OW review, and run
    `ow factory-handoff C-001`. The worktree must be clean outside
    `openwish/changes/`. Keep ignored data that could affect verification out of
