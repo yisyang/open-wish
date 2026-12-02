@@ -2,7 +2,7 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc8
 
 ### Added
 
