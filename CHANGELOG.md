@@ -2,7 +2,7 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc9
 
 From the game project's round 60 (12 changes, 124 sessions, over 22 hours): nine
 corrections came from the directing session spotting stalls, related data changes
