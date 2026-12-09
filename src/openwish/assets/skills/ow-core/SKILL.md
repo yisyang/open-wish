@@ -54,7 +54,7 @@ formatting, skip it.
 | --- | --- |
 | Actors, outcomes, acceptance, structural rules, constraints | Current needs |
 | Undecided product questions and proposed criteria | The need's `open` list |
-| Engineering unknowns: precision, sizing, platform choices, measured limits | The change that depends on them, as an investigation or stated uncertainty; the answer goes to code or the engineering requirements doc |
+| Engineering unknowns: precision, sizing, platform choices, measured limits | The change that depends on them; answers go to code or the engineering requirements doc |
 | Detailed rules, tunable values and their worked examples | A referenced rule doc or domain data |
 | Implemented behavior and interfaces | Source, types, schemas |
 | Repeatable checks of intent | Tests and documented manual procedures |
@@ -63,7 +63,7 @@ formatting, skip it.
 | Rationale, operations, environments, test accounts | Nearby comments or ordinary docs |
 | Approved but unfinished detail | Another open change or retained domain data |
 | Working design, tasks, review | The change, until disposal |
-| Investigation evidence: measurements, probe results, rejected options | The change until disposal, then a dated evidence doc linked from what it supports; rule docs keep only the decisions and rules it settled |
+| Investigation evidence: measurements, probe results, rejected options | The change, then a dated evidence doc linked from what it supports |
 | Run logs, resource names, ports, session IDs, temporary paths | The conversation or files outside the repository; records may point to logs by path |
 
 **One home per fact.** Write each rule, value or decision once and link to it
@@ -126,9 +126,8 @@ their predecessors pass review (or are accepted, if `successors_wait_for` is
   line to cite; a check that fails and then passes on a rerun (`--attempts`) is
   `FLAKY`, never a pass, and the project policy says whether it blocks. A run
   recorded at the reviewed revision serves the reviewer too: rerun only what is
-  missing or stale. Write no narrative evidence,
-  summaries or provenance machinery (One home per fact) unless a result's integrity
-  is genuinely in question. Keep cited logs where they survive a restart.
+  missing or stale. Write no narrative evidence or
+  provenance machinery unless a result's integrity is in question. Keep cited logs where they survive a restart.
 - **Keep context small.** Every step rereads the session's whole context, so a long
   session works several times slower than a fresh one. Read only what the step needs:
   batch independent reads and searches, read a log's failing excerpt, and leave large
@@ -175,7 +174,7 @@ read the owning section when a step calls for it.
 | Delegated acceptance | `ow-fast-forward` |
 | Adoption for an existing or new product | `ow-onboard` |
 | Readiness of a sequence: horizon, pre-mortem, discovery queue | `ow-assess` |
-| Coordinated rounds: round record, workers, integration, close-out | `ow-coordinate` |
+| Coordinated rounds: round record, workers, loops and stalls, integration, learning, close-out | `ow-coordinate` |
 
 `artifacts.md` beside this skill documents file formats and commands; read it when
 writing or repairing a record.

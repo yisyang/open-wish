@@ -10,9 +10,9 @@ side; each still follows the ordinary skills. Coordination adds isolation,
 integration and a record, never authority.
 
 1. **Propose the round.** From `ow ready`, name each change and the tasks in scope
-   (delivery; investigations and previews that settle decisions and screens before a
-   later round builds them; or process improvements measured from earlier rounds),
-   what can run concurrently, the base revisions and the integration targets. First
+   (delivery, investigations, or previews that settle screens before a later round
+   builds them), what can run concurrently, the base revisions and the integration
+   targets. First
    find the questions the round would otherwise raise later (Discover ahead of
    delivery in `ow-plan`) and preview each unseen surface (Commit progressively in
    `ow-plan`). Ask only material questions, in one batch, then wait for an explicit
@@ -39,33 +39,43 @@ integration and a record, never authority.
    migration conflicts. A successor task may start on its predecessor's submitted
    work before review, and reconciles if review changes it. Wait for whichever
    session finishes first and act on its result; never let one slow session hold
-   finished results. Each change gets one independent review, when its tasks are
-   done, from a fresh session that implemented and corrected none of it. A task is
-   reviewed earlier only when other work builds on a commitment point it sets
+   finished results, and never pause the round to report progress. Each change gets
+   one independent review, when its tasks are done, from a fresh session that
+   implemented and corrected none of it. A task is reviewed earlier only when other work builds on a commitment point it sets
    (Commit progressively in `ow-plan`); previews, static mocks and tasks that only
    add tests or records get no review of their own. Blocking findings (`ow-review`)
-   go back to a worker, then to re-review. A
-   correction or re-review may continue in its own session while that session stays
-   small (Keep context small in `ow-core`). Keep your context for coordination:
-   you fix plans, instructions and coordination, never product files, and
-   corrections, including those the human asks for after the round, go to workers
-   and reviewers.
+   go back to a worker, then to re-review. Keep your context for coordination: you
+   fix plans and instructions, never product files; corrections, even after the
+   round, go to workers and reviewers.
    - **Gate questions.** Answer a worker's question from needs, rule docs, recorded
      decisions or code when they settle it, and decide a reversible choice without
      asking (Reversible choices in `ow-plan`). An unseen surface found during the
      round is built on its proposal and shown as a first look; it holds no work.
-     Only a commitment-point decision or a rule contradiction reaches the human, as
-     one question with its cases, while work that does not depend on it continues.
-5. **Integrate one change at a time** on an integration branch: reconcile it with
-   the current target, rerun affected checks, commit component revisions and their
-   pins, record or refresh the review (`ow-review`), then publish; it is ready to
+     Only a commitment-point decision, or a contradiction the rules' own sections do
+     not settle, reaches the human, as one question with its cases; other work
+     continues.
+   - **Loops and stalls.** When a check fails three times, a review blocks twice, a
+     change outgrows its plan or nothing integrates for an hour, stop retrying it and
+     tell whoever directs the round what failed, what was tried and the options;
+     other work continues.
+5. **Integrate one change at a time** on an integration branch; changes that overlap
+   only in generated or data files may go together, regenerated and checked once,
+   with a failure traced to its change. Reconcile with the current target, rerun
+   affected checks, commit component revisions and their pins, record or refresh
+   each review (`ow-review`), then publish; it is ready to
    release once its CI passes. Never merge the target into a worker's branch. Hold
    effects that could disturb running checks (deploys, restarts, large transfers on
    a shared host) until those checks finish.
-6. **Report and close out.** Report each change as in `ow-review` step 7, choices
-   made on the human's behalf first. Closed changes wait for the human's response
-   (Dispose closed changes in `ow-consolidate`). Once integrated work is published,
+6. **Learn from the round.** Measure from the stores where its time went, against
+   earlier rounds. For the largest avoidable cost, change the project's round
+   guidance or tooling, preferably removing a step, and name the measure it should
+   move; the next round keeps it only if that moved and no defect escaped. No lesson
+   weakens the quality bar, reviews, needed checks or these measures; a project
+   policy may reserve lessons for the human.
+7. **Report and close out.** Report each change as in `ow-review` step 7, choices
+   made on the human's behalf first, then the round's lessons. Closed changes wait
+   for the human's response (Dispose closed changes in `ow-consolidate`). Once integrated work is published,
    update local default branches, remove each worktree and branch after confirming
-   its content is integrated, delete what only the round needed (its scripts,
-   harnesses, fixtures, disposable resources and evidence nothing retained cites),
+   its content is integrated, delete what only the round needed (scripts,
+   fixtures, resources, evidence nothing retained cites),
    and mark the record complete.

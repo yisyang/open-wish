@@ -111,9 +111,8 @@ last point it can arrive without disrupting work.
 
 Give each one an `investigate` task in the change whose result depends on it.
 Investigations run before that change's predecessors pass, and starting one does
-not start the change. In flight means in progress or awaiting an answer (`ASK` in
-`ow ready`); keep two or three, so a human gets one reviewable question batch at a
-time, not a stream. Place findings in their retained home; a candidate holding
+not start the change. Keep two or three in flight (in progress or `ASK`), so a
+human gets one question batch at a time. Place findings in their retained home; a candidate holding
 only investigations is still unplanned.
 
 ## Plan a candidate

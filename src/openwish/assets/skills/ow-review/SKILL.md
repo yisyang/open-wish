@@ -52,9 +52,8 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
    status in `ow-propose`), and engineering choices with recurring cost (polling or
    tick cadence, payload size, log volume, retention), each with its rate. Name plan
    misses (a missing provider, a late decision, a foundational design reworked),
-   each with its cause. A lesson that will recur replaces or sharpens a rule in the
-   project's policy, for the human to accept, rather than adding one; a gap in OW's
-   own guidance goes to OW's maintainers.
+   each with its cause. A recurring lesson sharpens or replaces a project policy rule,
+   for the human to accept; a gap in OW's guidance goes to OW's maintainers.
    - Default mode: ask once for human acceptance (A/B/C),
      after all available work is done. Only after actual acceptance:
      `ow close C-001 --by human`.

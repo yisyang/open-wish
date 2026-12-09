@@ -40,8 +40,7 @@ Genuine constraints and essential rationale go in the body.
   `ow context`, marked not binding.
 - `confirmed_at` is empty for inferred intent and an ISO date after a human actually
   confirms every acceptance criterion.
-- Optional `open`: undecided product questions and proposed criteria, one sentence
-  each; not binding. `ow status` counts them.
+- Optional `open`: undecided questions, one sentence each; `ow status` counts them.
 - Optional `references = ["docs/rules.md", "data/catalog.json"]` name existing,
   non-ignored repository files holding detailed rules or data. No symlinks, `..`
   or paths inside `openwish/changes/`. `ow context` lists and sizes them; it does
@@ -113,9 +112,8 @@ graph; list order is the scheduling preference.
 `kind` is `agent`, `manual` (an observation only a human can make) or `investigate`
 (findings and a decision or proposal, never delivered behavior). Investigations
 ignore the change's `after` gate; starting one leaves an `open` change open, and
-delivery tasks may depend on it. A question awaiting a human is an investigation
-marked `blocked` with the question as its evidence; `ow ready` lists it as `ASK`
-(`"ask": true` in JSON) and counts investigations in flight (in progress or `ASK`).
+delivery tasks may depend on it. `ow ready` lists a blocked investigation as `ASK`
+(`"ask": true` in JSON) and counts investigations in flight.
 
 An empty list is valid for verification-only work or a future candidate not yet
 planned. `ow ready` lists active changes without delivery (`agent` or `manual`)
@@ -185,9 +183,8 @@ mention a removed change ID. Later code edits do not block cleanup.
 ow run-check --name unit --evidence ../evidence/C-001 -- python -m unittest discover -s tests
 ```
 
-Runs the command from the current directory, writes its whole output to `unit.log`
-and a record to `unit.json` in the evidence directory, and prints one summary line
-plus, when it did not pass, the log's last 30 lines. `status` is `PASS`, `FAIL` or `FLAKY` (failed, then passed
+Writes the command's output to `unit.log` and a record to `unit.json` in the evidence
+directory, and prints a summary line, plus the log's last 30 lines on failure. `status` is `PASS`, `FAIL` or `FLAKY` (failed, then passed
 within `--attempts`; exit 4). A record still `RUNNING` whose `pid` is gone was
 killed. A second run under one name writes `unit-2`. The evidence directory is
 outside the repository or ignored by it, because logs inside it would make pending
@@ -232,10 +229,8 @@ reason, except `generated` ones (tool output such as lockfile loaders or vendore
 releases), which are silent; every exception warns once its file is gone. Only a configured `source_hard_limit` makes size an error.
 
 `ow init` offers a harness multi-select, or use `ow init --harness opencode claude`.
-Reinitializing preserves project knowledge and policy, upgrades older skills (this
-reference ships in `ow-core`), leaves equal versions untouched and asks before
-downgrades. `ow skills --harness NAME` uses the same installer.
+Reinitializing keeps project knowledge and policy, upgrades older skills and asks
+before downgrades; `ow skills --harness NAME` uses the same installer.
 
-`ow init` preflights and migrates schemas 4–6 to 7, keeping project-edited text
-and recorded reviews. Other commands on an older
-schema ask for `ow init`.
+`ow init` migrates schemas 4–6 to 7, keeping project text and reviews; other
+commands on an older schema ask for it.

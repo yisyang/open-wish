@@ -89,7 +89,7 @@ approved-initial values`), and a sentence, bullet or row that differs starts wit
 
 - `confirmed`: a human stated or approved it.
 - `approved-initial`: a human approved it as a starting value that evidence, such as
-  a pilot, is expected to retune.
+  a pilot, may retune.
 - `inferred`: read from delivered behavior or context; it binds like an unconfirmed
   need until a human confirms or changes it.
 - `engineering`: chosen within confirmed intent; it may change without a new decision
@@ -122,14 +122,13 @@ layer first. One narrow cross-cutting fix may reasonably reference many needs.
 
 Write each change's **delivers now**, **preserves**, **defers** and **exit evidence**.
 A need reference means "contributes to", not "fully delivers": link the needs whose
-outcome the change advances. Needs it only has to respect, such as consistency or
-interface conventions, bind through review anyway; linking them adds noise. Deferral
+outcome the change advances. Needs it only respects bind through review anyway;
+linking them adds noise. Deferral
 never excuses violating a current constraint or dropping an agreed result.
 
 For a broad build, propose a sequence, and assess its readiness (`ow-assess`) before
-presenting one longer than a few changes. For example, a clinic scheduling product might
-start with one clinician's bookable calendar that a patient can book end to end, then
-reminders, then multi-site staffing.
+presenting one longer than a few changes; a clinic might start with one clinician's
+bookable calendar end to end, then reminders, then multi-site staffing.
 
 Write tasks only for **ready** increments expected to start soon: their prerequisite
 capabilities exist in the repository and no material decision is open. Record the

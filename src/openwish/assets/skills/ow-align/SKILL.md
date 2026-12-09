@@ -48,7 +48,7 @@ finding connects **observation → consequence → improvement → verification*
 
 | Question | Good signs | Friction to investigate |
 | --- | --- | --- |
-| Can a maintainer find behavior? | Domain names, clear entry points, a one-line responsibility header per module, a README at major boundaries | Generic helpers, hidden dispatch, headers that no longer match the code |
+| Can a maintainer find behavior? | Domain names, clear entry points, accurate module headers and boundary READMEs | Generic helpers, hidden dispatch, headers that no longer match the code |
 | Does each rule have one owner? | Changing a rule stays local, in code and in docs | Duplicated decisions; one responsibility spread across modules; docs restating rule values by hand |
 | Does each kind of content have one obvious home? | A new instance (a region, product, screen or route) lands beside its siblings and runs through the same path, so structure guides the next author | One action with a path per area or variant; shared plumbing kept under one feature's folder |
 | Are dependencies explicit? | Clear direction, data ownership and contracts | Cycles, hidden globals, leaking internals |

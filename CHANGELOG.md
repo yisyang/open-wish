@@ -2,6 +2,27 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+From the game project's round 60 (12 changes, 124 sessions, over 22 hours): nine
+corrections came from the directing session spotting stalls, related data changes
+integrated one by one, and rounds repeated their slips because nothing carried a
+measured lesson forward.
+
+### Changed
+
+- `ow-coordinate`: a check failing three times, a review blocking twice, a change
+  outgrowing its plan or an hour without integration goes to whoever directs the
+  round instead of repeating; progress reports never pause the round; a
+  contradiction the rules' own sections settle is not a question.
+- `ow-coordinate`: changes that overlap only in generated or data files may
+  integrate together, regenerated and checked once.
+- `ow-coordinate`: a new step learns from each round: measure where time went,
+  change round guidance or tooling for the largest avoidable cost, and keep the
+  lesson only when the next round's measure moved and no defect escaped.
+- `prerelease` preset: a changed rule applies from the start; carrying in-progress
+  state across it waits for release with other stored-data upgrades.
+
 ## v1.0.0rc8
 
 ### Added

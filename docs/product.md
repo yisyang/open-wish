@@ -109,7 +109,11 @@ contributors; architecture is in [design.md](design.md).
   Afterwards the coordinator answers or decides what existing intent or a reversible
   choice settles. Only commitment-point decisions and rule contradictions reach the
   human, each with its cases, and a late preview holds no work. A preview gets no
-  independent review; the surface built from it does.
+  independent review; the surface built from it does. A check or review that keeps
+  failing, or work that stops integrating, goes to whoever directs the round instead
+  of repeating. Each round measures where its time went and changes the project's
+  round guidance for its largest avoidable cost, and the next round keeps that lesson
+  only when its measure moved without lowering quality.
 - Workflow guidance is concise, with one owner per rule, so agents spend their context
   on the product rather than on the framework. Agents read only what each step needs
   and hand off to a fresh session rather than working in a very large one.
