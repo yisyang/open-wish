@@ -185,7 +185,9 @@ command's exit code. `note`, `feedback` and `resolve` go through the same outbox
 `forget` delivers the outbox first and fails loudly, since the user asked for it.
 
 `ow context --recall` and `ow recall` sync and deliver, then send the selection,
-intent, query, files, need digests, retrieval manifest and budget. OW validates the
+intent, query, files, need digests, retrieval manifest and budget. Without a query,
+OW sends the selected changes' and open tasks' titles (or the needs' titles), so a
+provider can rank lessons by meaning for a bare `--recall`. OW validates the
 response: it keeps known kinds and servable statuses, drops items whose anchor paths
 the repository snapshot lacks or that anchor only to retired needs outside the
 selection, deduplicates, and fills the budget in the provider's order. Retrieval

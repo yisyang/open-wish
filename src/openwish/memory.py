@@ -450,6 +450,7 @@ class Memory:
         task_files = [f for t in tasks for f in t.get("files", []) if isinstance(f, str)]
         linked = sorted(set(needs) | {n for c in changes for n in review_needs(project, c)})
         from .workflow import digest as short_digest
+        query = query or default_query(project, changes, needs, tasks)
         request = {
             "head": self._head(), "intent": intent,
             "selection": {"changes": changes, "needs": sorted(set(needs) | {
@@ -473,6 +474,15 @@ class Memory:
                           {"request": digest(request)[:16], "items": served, "intent": intent,
                            **({"task": request["selection"]["task"]} if "task" in request["selection"] else {})})
         return result
+
+
+def default_query(project, changes, needs, tasks):
+    """Without a query, describe the selection by its titles so recall can rank by meaning."""
+    titles = [project["changes"][c]["meta"].get("title", "") for c in changes]
+    titles += [t.get("title", "") for t in tasks]
+    if not changes:
+        titles += [project["needs"][n]["meta"].get("title", "") for n in needs]
+    return ". ".join(dict.fromkeys(t.strip() for t in titles if isinstance(t, str) and t.strip()))[:4000]
 
 
 def visible(snapshot, root):

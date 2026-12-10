@@ -13,7 +13,7 @@ from tests.support import ProjectCase
 class RepositoryTests(ProjectCase):
     def git(self, root, *args):
         return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-                               "-c", "protocol.file.allow=always", *args], cwd=root,
+                               "-c", "commit.gpgsign=false", "-c", "protocol.file.allow=always", *args], cwd=root,
                               check=True, capture_output=True, text=True).stdout.strip()
 
     def setUp(self):

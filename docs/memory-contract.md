@@ -161,7 +161,11 @@ ow memory note --kind pitfall --about src/billing/invoice.py --change C-014 \
 | `preference` | how a person likes results presented or decided | any; local scope only |
 
 Each observation gets anchors (`--about` paths or symbols, `--need`, `--change`),
-which provider recall depends on. Text is capped at 1,000 characters and must contain
+which provider recall depends on. A round lesson without anchors is still recalled
+when the query relates to it, or for the `coordinate` intent. A round-lesson note
+with `--refers ID --outcome kept|reverted` records the trial result of an earlier
+lesson (`data.refers`, `data.outcome`): the provider credits or debits that lesson
+and stores no new one. Text is capped at 1,000 characters and must contain
 no secrets, credentials or personal data beyond the preference kind.
 
 ## Recall (OW ↔ provider)
@@ -180,7 +184,7 @@ Request:
   "intent": "implement",
   "selection": {"changes": ["C-014"], "needs": ["N-003", "N-007"], "task": "C-014/T-3"},
   "files": ["src/billing/invoice.py"],
-  "query": "free text from the agent, optional",
+  "query": "free text from the agent; without one, OW sends the selected changes', open tasks' or needs' titles",
   "need_digests": {"N-003": "…", "N-007": "…"},
   "retrieve": [{"path": "docs/billing.md", "category": "references"}],
   "budget_tokens": 4000
@@ -241,8 +245,8 @@ OW defines the signals; the provider chooses the update rule.
 | The change regresses from review to work | `change.status` | weak − |
 | A check that the item warned about passes after recall | `check.result` | weak + |
 | A plan miss whose anchors overlap with the item's | `observation` (plan-miss) | − for the item if it was served, + for the miss as a lesson |
-| Explicit feedback | `feedback` | `helpful` +, `misleading` −, `wrong`: contested at once |
-| A round lesson kept or reverted | `observation` (round-lesson) | + / − |
+| Explicit feedback | `feedback` | `helpful` +, `misleading` −, `wrong`: contested at once; an item flagged `misleading` or `wrong` after it was served to a change earns nothing from that change's success |
+| A round lesson kept or reverted | `observation` (round-lesson with `refers` and `outcome`) | + / − |
 
 Fast-forward closure counts as acceptance only for signals about execution, such as
 pitfalls and tool quirks, never for signals about intent.

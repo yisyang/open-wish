@@ -437,6 +437,17 @@ class RecallTests(MemoryCase):
         self.assertNotIn("Recalled memory", result.stdout)
         self.cli("recall", "C-001", code=3)
 
+    def test_a_bare_recall_describes_the_selection_by_its_titles(self):
+        self.recall_fixture([])
+        self.cli("context", "C-001", "--recall", "--intent", "implement")
+        self.assertEqual(self.calls("recall")[-1]["request"]["query"], "Improve reconciliation. Export records")
+        self.cli("recall", "N-001")
+        self.assertEqual(self.calls("recall")[-1]["request"]["query"], "Reconcile records")
+        self.cli("recall", "--intent", "coordinate")
+        self.assertEqual(self.calls("recall")[-1]["request"]["query"], "")
+        self.cli("recall", "C-001", "--query", "export header")
+        self.assertEqual(self.calls("recall")[-1]["request"]["query"], "export header")
+
     def test_ow_recall_prints_memory_only(self):
         self.recall_fixture([self.item("m-ok")])
         out = self.cli("recall", "C-001", "--file", "app.py", "--query", "export").stdout
@@ -460,6 +471,10 @@ class CommandTests(MemoryCase):
                                                        "reason": "N-001 says otherwise"})
         self.assertEqual(by_type["resolution"]["data"], {"proposal": "p-1", "outcome": "promoted",
                                                          "destination": "app.py"})
+        self.cli("memory", "note", "--kind", "round-lesson", "--refers", "m-7", "--outcome", "reverted",
+                 "Review time did not drop.")
+        self.assertEqual(self.events()[-1]["data"], {"kind": "round-lesson", "text": "Review time did not drop.",
+                                                    "about": [], "refers": "m-7", "outcome": "reverted"})
 
     def test_note_validation(self):
         self.fixture()
@@ -467,7 +482,12 @@ class CommandTests(MemoryCase):
         for arguments, message in ((["--kind", "pitfall", "x" * 1001], "1 to 1000"),
                                    (["--kind", "pitfall", "--about", "gone.py", "x"], "does not exist"),
                                    (["--kind", "pitfall", "--need", "N-404", "x"], "Unknown need"),
-                                   (["--kind", "preference", "x"], "local scope")):
+                                   (["--kind", "preference", "x"], "local scope"),
+                                   (["--kind", "pitfall", "--refers", "m-1", "--outcome", "kept", "x"], "round-lesson"),
+                                   (["--kind", "round-lesson", "--refers", "m-1", "x"], "go together"),
+                                   (["--kind", "round-lesson", "--outcome", "kept", "x"], "go together"),
+                                   (["--kind", "round-lesson", "--refers", "../x", "--outcome", "kept", "x"],
+                                    "recalled item ID")):
             with self.subTest(message=message):
                 self.assertIn(message, self.cli("memory", "note", *arguments, success=False).stderr)
 

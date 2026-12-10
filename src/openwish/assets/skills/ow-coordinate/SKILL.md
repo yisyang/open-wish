@@ -72,7 +72,7 @@ integration and a record, never authority.
    move; the next round keeps it only if that moved and no defect escaped. No lesson
    weakens the quality bar, reviews, needed checks or these measures; a project
    policy may reserve lessons for the human. With memory on, note it
-   as a `round-lesson`.
+   as a `round-lesson`, and earlier ones' verdicts (`--refers`).
 7. **Report and close out.** Report each change as in `ow-review` step 7, choices
    made on the human's behalf first, then the round's lessons. Closed changes wait
    for the human's response (Dispose closed changes in `ow-consolidate`). Once integrated work is published,

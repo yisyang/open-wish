@@ -130,6 +130,8 @@ def add_memory_parser(commands):
     note.add_argument("--about", action="append", default=[], metavar="PATH", help="Anchor path; repeatable")
     note.add_argument("--need", action="append", default=[], dest="needs", help="Anchor need; repeatable")
     note.add_argument("--change", help="The change it came from")
+    note.add_argument("--refers", metavar="ID", help="With --kind round-lesson: the earlier lesson this one judges")
+    note.add_argument("--outcome", choices=("kept", "reverted"), help="With --refers: the trial result")
     note.add_argument("text", help=f"At most {memory.MAX_TEXT} characters; no secrets")
     feedback = sub.add_parser("feedback", help="Rate a recalled item")
     feedback.add_argument("item")
@@ -190,6 +192,10 @@ def memory_command(root, args):
                 raise WishError(f"A note needs 1 to {memory.MAX_TEXT} characters.")
             if args.kind == "preference" and provider.settings.get("scope") == "team":
                 raise WishError("Preference notes stay in local scope.")
+            if (args.refers is None) != (args.outcome is None) or (args.refers and args.kind != "round-lesson"):
+                raise WishError("--refers and --outcome go together, on a round-lesson note.")
+            if args.refers and not memory.ITEM_ID.fullmatch(args.refers):
+                raise WishError("--refers needs a recalled item ID.")
             for relative in args.about:
                 if not contained(root, relative).exists():
                     raise WishError(f"--about path does not exist: {relative}")
@@ -199,7 +205,8 @@ def memory_command(root, args):
             needs = sorted(set(args.needs) | set(project["changes"][args.change]["meta"]["needs"]
                                                  if args.change else ()))
             subject = {"needs": needs, **({"change": args.change} if args.change else {})}
-            data = {"kind": args.kind, "text": text, "about": sorted(set(args.about))}
+            data = {"kind": args.kind, "text": text, "about": sorted(set(args.about)),
+                    **({"refers": args.refers, "outcome": args.outcome} if args.refers else {})}
             event = ("observation", subject, data)
         elif command == "feedback":
             if not memory.ITEM_ID.fullmatch(args.item) or len(args.reason) > memory.MAX_TEXT:

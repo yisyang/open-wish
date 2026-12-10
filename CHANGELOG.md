@@ -2,6 +2,25 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+### Changed
+
+- A bare `ow context --recall` or `ow recall` now sends the selected changes' and
+  open tasks' titles (or the selected needs' titles) as the query, so the provider
+  can match lessons by meaning instead of by anchors alone.
+
+### Added
+
+- `ow memory note --kind round-lesson --refers ID --outcome kept|reverted` records
+  the trial result of an earlier round lesson, which the provider credits or debits
+  instead of storing a new lesson. `ow-coordinate` points to it.
+
+### Fixed
+
+- The repository tests disable commit signing in their throwaway repositories, so
+  the suite no longer waits on a signing prompt where signing is on by default.
+
 ## v1.0.0rc12
 
 Memory works in coordinated rounds: parallel worktrees share it safely, and recall
@@ -20,7 +39,7 @@ costs about a second in a large repository.
 
 ### Changed
 
-- With memory on, `ow context` without `--recall` ends with a one-line reminder, and
+- With memory on, `ow context` without `--recall` prints a one-line reminder, and
   `ow-core` keys its memory rule to it instead of to `config.json`.
 
 ## v1.0.0rc11
