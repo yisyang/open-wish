@@ -2,7 +2,10 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc11
+
+Memory can be paused and resumed without losing it, removed with its data, and set up
+with `uv tool install ow-memory-manager` alone.
 
 ### Changed
 
