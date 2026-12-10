@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from openwish import memory
-from openwish.storage import read_json, write_json
+from openwish.storage import document, read_document, read_json, write_json
 
 from tests.support import ProjectCase
 
@@ -184,6 +184,80 @@ class OptInTests(MemoryCase):
             result = self.cli("task", "C-001/T-001", "in-progress")
             self.assertIn("install it with 'uv tool install ow-memory-manager'", result.stderr)
         self.assertEqual(self.calls(), [])
+
+
+def queue_events(state_home, root, count):
+    """Queue events from a separate process, as parallel sessions do."""
+    os.environ["XDG_STATE_HOME"] = state_home
+    config = read_json(Path(root) / "openwish/config.json")
+    provider = memory.Memory(root, config)
+    for index in range(count):
+        provider.queue("observation", {}, {"kind": "pitfall", "text": f"{os.getpid()}-{index}", "about": []})
+
+
+class CheckoutTests(MemoryCase):
+    """Worktrees of one project share an outbox but each branch keeps its own view."""
+
+    def checkout(self):
+        other = self.home / "worktree"
+        shutil.copytree(self.root, other)
+        return other
+
+    def test_worktrees_never_report_each_others_needs_or_statuses(self):
+        self.fixture()
+        self.enable()
+        self.deliver()
+        other = self.checkout()
+        self.cli("context", cwd=other)                  # a worker's first step records its view
+        before = len(self.events())
+        self.cli("new", "need", "N-002", "--title", "Privacy", cwd=other)
+        path = other / "openwish/needs/N-002.md"
+        meta, body = read_document(path)
+        path.write_text(document({**meta, "actor": "Players", "outcome": "Keep data private",
+                                  "acceptance": ["Others cannot read it"]}, body), encoding="utf-8")
+        self.cli("task", "C-001/T-001", "in-progress", cwd=other)
+        added = self.events()[before:]
+        snapshots = [e["data"] for e in added if e["type"] == "need.snapshot"]
+        self.assertEqual([(s["added"], s["modified"], s["retired"]) for s in snapshots],
+                         [(["N-002"], [], []), ([], ["N-002"], [])])
+        before = len(self.events())
+        self.deliver()                                  # main has neither N-002 nor the task's progress
+        back = [e["type"] for e in self.events()[before:]]
+        self.assertNotIn("need.snapshot", back)
+        self.assertNotIn("change.status", back)
+
+    @unittest.skipIf(memory.fcntl is None, "needs POSIX file locks")
+    def test_parallel_sessions_never_lose_queued_events(self):
+        from concurrent.futures import ProcessPoolExecutor
+        self.fixture()
+        self.enable()
+        state = os.environ["XDG_STATE_HOME"]
+        with ProcessPoolExecutor(6) as pool:
+            list(pool.map(queue_events, [state] * 6, [str(self.root)] * 6, [20] * 6))
+        project = read_json(self.root / "openwish/config.json")["memory"]["project"]
+        queued = [read_json(path) for path in self.outbox(project)]
+        self.assertEqual(len(queued), 120)
+        self.assertEqual(len({e["id"] for e in queued}), 120)
+
+    def test_the_earlier_single_baseline_is_adopted_without_a_resend(self):
+        self.fixture()
+        project = self.enable()["project"]
+        self.deliver()
+        path = self.home / "state/openwish/memory" / project / "state.json"
+        state = read_json(path)
+        legacy = {"seq": state["seq"], "attempts": state["attempts"], **state["checkouts"][str(self.root.resolve())]}
+        write_json(path, legacy)
+        before = len(self.events())
+        self.deliver()
+        self.assertEqual([e for e in self.events()[before:] if e["type"] == "need.snapshot"], [])
+        self.assertIn(str(self.root.resolve()), read_json(path)["checkouts"])
+
+    def test_context_points_to_recall_only_when_memory_is_on(self):
+        self.fixture()
+        self.assertNotIn("Memory is on", self.cli("context", "C-001").stdout)
+        self.enable()
+        self.assertIn("Memory is on: add --recall", self.cli("context", "C-001").stdout)
+        self.assertNotIn("Memory is on", self.cli("context", "C-001", "--recall").stdout)
 
 
 class EventTests(MemoryCase):

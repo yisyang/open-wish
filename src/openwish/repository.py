@@ -1,5 +1,6 @@
 """Git-aware product discovery, including component revisions and dirty submodules."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
@@ -65,9 +66,31 @@ def tree_changes(root, before, after):
     return changed
 
 
+_snapshots = None
+
+
+@contextmanager
+def cached_snapshots():
+    """Reuse one snapshot per root for a command that writes nothing (context, recall)."""
+    global _snapshots
+    previous, _snapshots = _snapshots, {}
+    try:
+        yield
+    finally:
+        _snapshots = previous
+
+
 def repository_snapshot(root):
     """Return inspectable files, gitlink/checkout revisions, and explicit discovery gaps."""
     root = Path(root).resolve()
+    if _snapshots is not None:
+        if root not in _snapshots:
+            _snapshots[root] = discover_snapshot(root)
+        return _snapshots[root]
+    return discover_snapshot(root)
+
+
+def discover_snapshot(root):
     files, components, warnings = set(), {}, []
 
     def safe(path):

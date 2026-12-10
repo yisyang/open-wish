@@ -13,7 +13,7 @@ from .context import context_data
 from .integrations import HARNESSES, install_skills, installed_harnesses, require_current_cli
 from . import memory
 from .model import TASK_STATES, need_graph, ready_tasks, unplanned_changes
-from .repository import project_files, repository_snapshot
+from .repository import cached_snapshots, project_files, repository_snapshot
 from .scaffold import initialize, new_artifact
 from .sections import read_sections
 from .storage import (SCHEMA_VERSION, WishError, contained, load_project, project_config, project_root,
@@ -308,6 +308,16 @@ def recall_memory(project, args, retrieve, files=()):
         return None
 
 
+def note_checkout(project):
+    """Record this checkout's needs and statuses before it changes any, so a new worktree's
+    first eventful command reports only what that command changed."""
+    provider = memory.Memory(project["root"], project["config"])
+    try:
+        provider.sync(project)
+    except Exception as error:  # noqa: BLE001 - memory is optional and must never break the command
+        provider.warn(f"checkout state not recorded: {error}")
+
+
 def record_memory(root, args, result):
     """Queue this command's events and deliver them; memory never fails an OW command."""
     try:
@@ -488,6 +498,8 @@ def run(args):
     elif args.command == "context":
         data = context_data(project, args.selection, linked=args.linked)
         recalled = recall_memory(project, args, data["retrieve"]) if args.recall is not None else None
+        if args.recall is None and memory.settings(project["config"]):
+            note_checkout(project)
         if recalled is not None:
             data["memory"] = recalled
         if args.json:
@@ -506,6 +518,8 @@ def run(args):
             recalled = data.pop("memory", None)
             if recalled is not None:
                 print("\n" + memory.render(recalled))
+            elif args.recall is None and memory.settings(project["config"]):
+                print("\n# Memory is on: add --recall and the step's --intent to recall lessons")
             print("\n# Retrieval manifest and estimated size\n" + json.dumps(data, indent=2, ensure_ascii=False))
     elif args.command == "recall":
         retrieve = context_data(project, args.selection)["retrieve"]
@@ -578,9 +592,15 @@ def run(args):
     return 0
 
 
+READ_ONLY = {"context", "recall"}   # commands that write no project file
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command in READ_ONLY:
+            with cached_snapshots():
+                return run(args)
         return run(args)
     except (KeyboardInterrupt, EOFError):
         print("\now: Cancelled.", file=sys.stderr)

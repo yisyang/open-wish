@@ -2,6 +2,24 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+### Fixed
+
+- Parallel worktrees of a project with memory on no longer corrupt its outbox: queuing
+  holds a file lock, so concurrent sessions never overwrite each other's events, and
+  each checkout keeps its own record of the needs and change statuses it last sent, so
+  one branch never reports another's new need as retired or flips its change statuses
+  (which a provider reads as review regressions). `ow context` records a new
+  checkout's state before its first change.
+- `ow context --recall` and `ow recall` build the repository snapshot once instead of
+  three times, which roughly halves the time memory adds in large repositories.
+
+### Changed
+
+- With memory on, `ow context` without `--recall` ends with a one-line reminder, and
+  `ow-core` keys its memory rule to it instead of to `config.json`.
+
 ## v1.0.0rc11
 
 Memory can be paused and resumed without losing it, removed with its data, and set up

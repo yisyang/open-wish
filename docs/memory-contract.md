@@ -103,6 +103,12 @@ OW emits events from deterministic command points, never from agent discretion. 
 one lands in a per-project outbox at `$XDG_STATE_HOME/openwish/memory/<project>/`
 first and is then delivered at least once. Providers deduplicate by `id`.
 
+Worktrees of one project share that outbox under a file lock, so parallel sessions
+never lose or renumber each other's events. Each checkout compares its own needs and
+change statuses with what it last sent, so branches never report each other's needs
+as retired or flip each other's statuses. `ow context` records a new checkout's state
+before its first change, without sending it again.
+
 ```json
 {
   "contract": 1,
@@ -118,8 +124,8 @@ first and is then delivered at least once. Providers deduplicate by `id`.
 
 | Type | Emitted when | `data` |
 |---|---|---|
-| `need.snapshot` | any command finds need digests that differ from the outbox's last-sent state | per need: `id`, `digest`, `currency`, `relations`, `references`, plus `added / modified / retired` |
-| `change.status` | a change's status differs from the last-sent state, including a regression from `review` to `in-progress` | `from`, `to`, `mode` |
+| `need.snapshot` | any command finds need digests that differ from what this checkout last sent | per need: `id`, `digest`, `currency`, `relations`, `references`, plus `added / modified / retired` |
+| `change.status` | a change's status differs from what this checkout last sent, including a regression from `review` to `in-progress` | `from`, `to`, `mode` |
 | `task.completed` | `ow task … done` | `task`, `kind`, `files`, evidence references |
 | `check.result` | a check run writes its record | command digest, status (`PASS / FAIL / FLAKY`), attempts, duration |
 | `review.recorded` | `ow record-review` | verdict, attempt number for this change, check statuses, handoff disposition counts, `affected` |

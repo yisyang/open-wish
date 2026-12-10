@@ -7,6 +7,7 @@ cloning a repository never makes OW run code. Every provider failure degrades to
 warning; events wait in a per-project outbox outside the repository until delivered.
 """
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -18,6 +19,11 @@ import shutil
 import subprocess
 import sys
 import uuid
+
+try:
+    import fcntl
+except ImportError:  # Windows: one OW process per project at a time
+    fcntl = None
 
 from .model import estimate_tokens, review_needs
 from .repository import git, is_repository
@@ -247,16 +253,42 @@ class Memory:
 
     # ------------------------------------------------------------------ outbox
     def _state(self):
+        """The outbox sequence, review attempts, and each checkout's last-sent needs and statuses.
+
+        Worktrees of one project share this state, but each branch has its own view of needs
+        and changes, so each checkout keeps its own baseline: one branch never reports
+        another's needs as removed or flips another's change statuses.
+        """
         path = self.state_dir / "state.json"
+        state = None
         if path.is_file():
             try:
-                return json.loads(path.read_text(encoding="utf-8"))
+                state = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 self.warn(f"outbox state unreadable; resending a full snapshot ({path})")
-        return {"seq": 0, "needs": {}, "changes": {}, "attempts": {}}
+        if not isinstance(state, dict):
+            state = {}
+        if "checkouts" not in state:   # 1.0.0rc10-rc11: one baseline, adopted by this checkout
+            legacy = {k: state.get(k) or {} for k in ("needs", "changes")}
+            state = {"seq": state.get("seq", 0), "attempts": state.get("attempts") or {},
+                     "checkouts": {str(self.root): legacy} if any(legacy.values()) else {}}
+        return state
 
     def _save(self, state):
+        state["checkouts"] = {key: value for key, value in state["checkouts"].items()
+                              if key == str(self.root) or Path(key).is_dir()}
         write_json(self.state_dir / "state.json", state)
+
+    @contextmanager
+    def transaction(self):
+        """Read, change and save the outbox state while holding the project's lock."""
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        with open(self.state_dir / "lock", "a+") as lock:
+            if fcntl:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            state = self._state()
+            yield state
+            self._save(state)
 
     def _head(self):
         if not is_repository(self.root):
@@ -307,12 +339,25 @@ class Memory:
         return True
 
     # ------------------------------------------------------------------ events from OW state
-    def sync(self, project, state=None):
-        """Queue need and change transitions since the last-sent state."""
-        own = state is None
-        state = self._state() if own else state
-        sent, changed, retired, added = state["needs"], [], [], []
+    def sync(self, project):
+        with self.transaction() as state:
+            self._sync(project, state)
+
+    def _sync(self, project, state):
+        """Queue need and change transitions since this checkout last sent its state."""
         from .workflow import digest as short_digest
+        checkouts = state["checkouts"]
+        baseline = checkouts.get(str(self.root))
+        if baseline is None:
+            known = bool(checkouts)
+            baseline = checkouts[str(self.root)] = {"needs": {}, "changes": {}}
+            if known:   # a new worktree of a project already sent: adopt its view silently
+                baseline["needs"] = {key: short_digest({"meta": need["meta"], "body": need["body"]})
+                                     for key, need in project["needs"].items()}
+                baseline["changes"] = {key: change["meta"].get("status")
+                                       for key, change in project["changes"].items()}
+                return
+        sent, changed, retired, added = baseline["needs"], [], [], []
         for key, need in sorted(project["needs"].items()):
             value = short_digest({"meta": need["meta"], "body": need["body"]})
             if sent.get(key) != value:
@@ -332,20 +377,24 @@ class Memory:
             self.emit(state, "need.snapshot", {"needs": sorted(changed + added)},
                       {"needs": needs, "added": sorted(added), "modified": sorted(set(changed) - set(retired)),
                        "retired": sorted(retired + removed)})
+        statuses = baseline["changes"]
+        for key in set(statuses) - set(project["changes"]):
+            del statuses[key]
         for key, change in sorted(project["changes"].items()):
             status = change["meta"].get("status")
-            before = state["changes"].get(key)
+            before = statuses.get(key)
             if before != status:
                 self.emit(state, "change.status", {"change": key, "needs": change["meta"].get("needs", [])},
                           {"from": before, "to": status, "mode": change["meta"].get("mode")})
-                state["changes"][key] = status
-        if own:
-            self._save(state)
-        return state
+                statuses[key] = status
 
     def record(self, project, command, args, result):
         """Queue the state transitions one completed OW command caused, then its own events."""
-        state = self.sync(project)
+        with self.transaction() as state:
+            self._sync(project, state)
+            self._record(state, project, command, args, result)
+
+    def _record(self, state, project, command, args, result):
         changes = project["changes"]
         subject = lambda key: {"change": key, "needs": changes[key]["meta"].get("needs", [])} \
             if key in changes else {"change": key}
@@ -376,7 +425,8 @@ class Memory:
                 destinations = sorted({d for h in handoffs for d in h["destinations"]})
                 self.emit(state, "change.disposed", {"change": key},
                           {"destinations": destinations, "handoffs": handoffs})
-                state["changes"].pop(key, None)
+                for baseline in state["checkouts"].values():
+                    baseline["changes"].pop(key, None)
                 state["attempts"].pop(key, None)
         elif command == "run-check":
             code, text = result
@@ -384,13 +434,10 @@ class Memory:
             self.emit(state, "check.result", {},
                       {"name": args.name, "command": digest(args.argv)[:16], "status": status,
                        "attempts": args.attempts, "exit_code": code})
-        self._save(state)
 
     def queue(self, type_, subject, data):
-        state = self._state()
-        event = self.emit(state, type_, subject, data)
-        self._save(state)
-        return event
+        with self.transaction() as state:
+            return self.emit(state, type_, subject, data)
 
     # ------------------------------------------------------------------ recall
     def recall(self, project, retrieve, *, selection=(), intent="adhoc", query="", files=(), snapshot):
@@ -415,16 +462,16 @@ class Memory:
             "retrieve": [{"path": r["path"], "category": r["category"]} for r in retrieve],
             "budget_tokens": self.budget,
         }
-        state = self.sync(project)
+        self.sync(project)
         self.flush()
         response = self.call("recall", request)
         result = validate_recall(project, response, request, linked, retrieve, snapshot)
         served = [{"id": item["id"], "rank": rank} for rank, item in enumerate(result["items"])]
-        for change in changes or [None]:
-            self.emit(state, "recall.served", {"change": change} if change else {},
-                      {"request": digest(request)[:16], "items": served, "intent": intent,
-                       **({"task": request["selection"]["task"]} if "task" in request["selection"] else {})})
-        self._save(state)
+        with self.transaction() as state:
+            for change in changes or [None]:
+                self.emit(state, "recall.served", {"change": change} if change else {},
+                          {"request": digest(request)[:16], "items": served, "intent": intent,
+                           **({"task": request["selection"]["task"]} if "task" in request["selection"] else {})})
         return result
 
 

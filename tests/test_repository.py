@@ -1,7 +1,7 @@
 import subprocess
 import shutil
 
-from openwish.repository import pin_mismatches, project_files, repository_snapshot
+from openwish.repository import cached_snapshots, pin_mismatches, project_files, repository_snapshot
 from openwish.validation import validate
 from openwish.storage import WishError, read_json, write_json
 from openwish.workflow import (clean_changes, close_changes, digest, record_review, source_inputs,
@@ -31,6 +31,14 @@ class RepositoryTests(ProjectCase):
         self.git(self.root, "submodule", "add", str(origin), "component")
         self.component = self.root / "component"
         self.finish_tasks()
+
+    def test_read_only_commands_reuse_one_snapshot_and_others_see_new_files(self):
+        with cached_snapshots():
+            first = repository_snapshot(self.root)
+            (self.root / "late.py").write_text("x = 1\n", encoding="utf-8")
+            self.assertIs(repository_snapshot(self.root), first)
+        self.assertIn(self.root.resolve() / "late.py", repository_snapshot(self.root)["files"])
+        self.assertIsNot(repository_snapshot(self.root), repository_snapshot(self.root))
 
     def test_nested_product_changes_invalidate_acceptance(self):
         self.review()

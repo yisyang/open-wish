@@ -175,9 +175,11 @@ checks the contract version first.
 
 After each successful eventful command (`new`, `mode`, `task`, `record-review`,
 `close`, `clean`, `run-check`), the CLI compares need digests and change statuses
-with the last-sent state, queues the transitions and then the command's own events
-in a per-project outbox under `$XDG_STATE_HOME/openwish/memory/`, and delivers them in
-batches. Event IDs derive from content and sequence, so redelivery is idempotent.
+with what this checkout last sent, queues the transitions and then the command's own
+events in a per-project outbox under `$XDG_STATE_HOME/openwish/memory/`, and delivers
+them in batches. Worktrees share the outbox under a file lock but keep separate
+baselines, so branches never undo each other's transitions; `ow context` records a new
+checkout's baseline. `context` and `recall` build one repository snapshot per command. Event IDs derive from content and sequence, so redelivery is idempotent.
 Failures become one warning each and leave events queued; memory never changes a
 command's exit code. `note`, `feedback` and `resolve` go through the same outbox;
 `forget` delivers the outbox first and fails loudly, since the user asked for it.
