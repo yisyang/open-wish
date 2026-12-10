@@ -1,4 +1,4 @@
-# OW artifact reference — schema 8
+# OW artifact reference — schema 9
 
 Formats and commands. Workflow guidance lives in the skills, starting with `ow-core`;
 project rules live in `openwish/policy.md`. Everything under `openwish/` is the
@@ -7,7 +7,7 @@ Markdown files use TOML frontmatter between `+++` lines.
 
 ```text
 openwish/
-  config.json                 # schema 8, product name, size targets, optional memory opt-in
+  config.json                 # schema 9, product name, size targets, optional memory opt-in
   installation.json           # installer bookkeeping
   policy.md                   # project policy, adding to or overriding ow-core
   needs/N-001.md              # durable intent
@@ -193,7 +193,8 @@ reviews stale. Cite the summary line as a task's `--evidence` or a review's `--c
 ## Memory
 
 ```sh
-ow memory enable [--provider owm] [--scope local|team] [--budget 4000]   # or disable
+ow memory enable [--provider owm] [--scope local|team] [--budget 4000]
+ow memory disable | remove --yes | remove --keep-data
 ow context C-001 --linked --recall ["QUERY"] --intent implement
 ow recall [IDS] [--query Q] [--file PATH]... [--intent I] [--json]
 ow memory note --kind KIND [--about PATH]... [--need N] [--change C] "TEXT"
@@ -204,8 +205,10 @@ ow memory status | export [--out FILE]
 ```
 
 `memory` in `config.json` holds `provider` (a name; each user maps it to a command in
-`$XDG_CONFIG_HOME/openwish/memory.json` or `OW_MEMORY_COMMAND`), `contract`, a stable
-`project` ID, `recall_token_budget` and `scope`. OW sends outcome events itself, from
+`$XDG_CONFIG_HOME/openwish/memory.json` or `OW_MEMORY_COMMAND`; `owm` is also found on
+`PATH` after `uv tool install ow-memory-manager`), `contract`, a stable
+`project` ID, `recall_token_budget`, `scope` and `enabled` (`disable` keeps the
+settings; `remove --yes` erases the memory, then the settings). OW sends outcome events itself, from
 outside the repository, and never fails a command over memory. Recall follows the
 needs, within the budget, and never removes anything. Note kinds: `pitfall`,
 `tool-quirk`, `context-hint`, `plan-miss`, `round-lesson`, `preference` (local scope

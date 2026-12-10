@@ -2,6 +2,30 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+### Changed
+
+- Artifact schema 9: `memory.enabled`. `ow memory disable` now sets it to `false` and
+  keeps the settings, so `ow memory enable` resumes the same memory, project ID,
+  scope and budget; before, disabling deleted the settings and enabling again started
+  an empty memory. `ow init` migrates schema 8 with a version bump; settings without
+  `enabled` stay on, and existing reviews stay fresh.
+- `ow memory enable` without `--provider`, `--scope` or `--budget` keeps the current
+  values instead of resetting them to the defaults.
+
+- With no command mapped, the reference provider name `owm` resolves to an `owm`
+  executable on `PATH` (absolute entries outside the project only), so
+  `uv tool install ow-memory-manager` is enough. Other provider names still need a
+  mapping. `ow memory enable` shows the provider command it found, or how to install
+  owm, and the "no command is mapped" warning gives the install command for `owm`.
+
+### Added
+
+- `ow memory remove --yes` erases the project's memory in the provider, then deletes
+  the settings and the local outbox; if the provider cannot erase, nothing changes.
+  `--keep-data` deletes only the settings, for a fork that wants a fresh memory.
+
 ## v1.0.0rc10
 
 Projects can learn from use through an optional, separate memory provider.

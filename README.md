@@ -21,7 +21,7 @@ last one.
 
 OW takes inspiration from [Spec Kit](https://github.com/github/spec-kit) and
 [OpenSpec](https://github.com/Fission-AI/OpenSpec). OpenWish uses
-**artifact schema 8**.
+**artifact schema 9**.
 
 ## Get started
 
@@ -164,7 +164,13 @@ Projects can opt in to a separate memory provider, such as
 owm (ow-memory-manager), that learns from OW's
 outcome events and recalls lessons for later work. Recalled memory is labeled, budgeted
 and never binding, and nothing about it enters the repository beyond the opt-in. See
-the [memory contract](docs/memory-contract.md).
+the [memory contract](docs/memory-contract.md). To use owm:
+
+```bash
+uv tool install ow-memory-manager
+owm model fetch        # optional: semantic recall (30 MB, pinned)
+ow memory enable       # 'ow memory disable' pauses it; 'ow memory remove --yes' erases it
+```
 
 For an externally governed software factory that sets `factory_closure` to
 `true` in `openwish/config.json`, `ow factory-handoff` exports a
@@ -189,8 +195,8 @@ ow init
 Upgrades older integration files, keeps equal versions and local edits, and asks
 before downgrades. Everything under `openwish/` is the project's: OW's own policy and
 artifact reference ship in the `ow-core` skill and upgrade with it, while project
-policy, needs and work are preserved. Projects use artifact schema 8; `ow init`
-migrates schemas 4 through 6 after a whole-project preflight — for schema 4, moving
+policy, needs and work are preserved. Projects use artifact schema 9; `ow init`
+migrates schemas 4 through 8 after a whole-project preflight — for schema 4, moving
 OW-shipped text out of `openwish/` and reporting any edited text it keeps. Other
 schemas are rejected before any write.
 

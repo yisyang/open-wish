@@ -39,8 +39,8 @@ or a provider fails.
 
 ## Opt-in and provider resolution
 
-Memory is off unless the project opts in with `ow memory enable` (schema 8). Its
-absence means off.
+Memory is off unless the project opts in with `ow memory enable` (schema 8; schema 9
+adds `enabled`). Its absence means off.
 
 ```json
 "memory": {
@@ -48,20 +48,30 @@ absence means off.
   "contract": 1,
   "project": "6f1c…-uuid",
   "recall_token_budget": 4000,
-  "scope": "local"
+  "scope": "local",
+  "enabled": true
 }
 ```
 
 - `provider` is a name, never a command. Cloning a repository must not make OW run
   code. Each user maps provider names to commands outside the repository, in
-  `$XDG_CONFIG_HOME/openwish/memory.json` or with `OW_MEMORY_COMMAND`. If no command
-  is mapped, OW warns once per command and carries on with memory off.
+  `$XDG_CONFIG_HOME/openwish/memory.json` or with `OW_MEMORY_COMMAND`. Unmapped, the
+  reference name `owm` alone falls back to an `owm` executable found through absolute
+  `PATH` entries outside the project (`uv tool install ow-memory-manager` puts it
+  there); no other name ever resolves through `PATH`. If no command is found, OW warns
+  once per command and carries on with memory off.
 - `project` is a stable ID, written at opt-in time, that keeps projects apart inside a
   shared provider. It survives renames and forks; a fork that wants a fresh memory
-  replaces it.
+  replaces it (`ow memory remove --keep-data`, then `ow memory enable`).
 - `scope` is `local` (each developer's own store) or `team` (a shared provider
   service). It changes which data the provider may keep (see Privacy), never the
   protocol.
+- `enabled` is `false` after `ow memory disable`, which keeps every setting so `ow
+  memory enable` resumes the same memory; absent means `true`, and any value other
+  than `true` means off. OW neither sends events nor recalls while it is off.
+  `ow memory remove --yes` erases the project's memory with `forget --all`, then
+  deletes the settings and the local outbox; if the provider cannot erase, nothing
+  changes. `--keep-data` deletes only the settings.
 
 ## Transport
 
@@ -236,6 +246,7 @@ pitfalls and tool quirks, never for signals about intent.
 | Trigger | Required behavior |
 |---|---|
 | `ow memory forget <id> / --about PATH / --change C / --all` | hard delete, cascading to derived items and embeddings; reported in the response |
+| `ow memory remove --yes` | `forget --all`, then OW drops the settings and its outbox |
 | A need is retired (`need.snapshot`) | items anchored only to it become `stale` and are no longer served for current work |
 | A change is disposed (`change.disposed`) | change anchors move to the handoff destinations; observations with no destination keep their path anchors |
 | An anchor path is deleted or renamed in `HEAD` | follow renames; otherwise `stale` |

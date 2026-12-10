@@ -242,9 +242,9 @@ def validate_review(project, key, *, fresh=True, snapshot=None):
     # while neither those nor the checkouts change.
     recorded = review.get("inputs")
     current = review_inputs(project, key, snapshot=snapshot, handoff=review["handoff"])
-    # Schemas 7 and 8 added only closure and memory settings, so a version-only migration keeps
-    # schema-6 and schema-7 reviews fresh.
-    prior = {config_digest(project["config"], version) for version in (6, 7)}
+    # Schemas 7 to 9 added only closure and memory settings, so a version-only migration keeps
+    # schema-6 to schema-8 reviews fresh.
+    prior = {config_digest(project["config"], version) for version in (6, 7, 8)}
     if isinstance(recorded, dict) and recorded.get("config") in prior:
         recorded = {**recorded, "config": current["config"]}
     reasons = stale_reasons(recorded, current,

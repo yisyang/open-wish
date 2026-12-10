@@ -164,10 +164,12 @@ sections named by their GitHub-style anchors, so sessions read part of a large d
 
 `memory.py` is OW's side of the [memory contract](memory-contract.md). The optional
 `memory` key in `config.json` names a provider, the contract, a stable project ID, a
-recall budget and a scope; `ow memory enable` writes it, and the review config digest
-excludes it, so opting in or out leaves reviews fresh. The provider name resolves to a
+recall budget, a scope and `enabled`; `ow memory enable` writes it, `disable` sets
+`enabled` to false and keeps the rest, and `remove` erases the provider's data before
+deleting it. The review config digest excludes it, so none of these stales a review. The provider name resolves to a
 command through `OW_MEMORY_COMMAND` or `$XDG_CONFIG_HOME/openwish/memory.json`, never
-through the repository. Each call is one subprocess, `COMMAND ow-memory/1 OPERATION`,
+through the repository; only the reference name `owm` also falls back to `PATH`,
+skipping relative entries and directories inside the project. Each call is one subprocess, `COMMAND ow-memory/1 OPERATION`,
 with JSON on stdin and stdout and a per-operation timeout; a handshake per OW command
 checks the contract version first.
 
@@ -218,7 +220,7 @@ every case it writes the schema version last. The installer offers interactive m
 repeatable flags, deduplicates shared paths, stamps each file with the OW version,
 records ownership in `installation.json`, upgrades older files, leaves equal versions
 alone, asks before downgrades, preserves unversioned unrecorded files, and preflights
-every selected harness before writing. Deselection does not uninstall. Schema 8 is
+every selected harness before writing. Deselection does not uninstall. Schema 9 is
 current; `init`, `skills` and project commands reject other schemas before writing.
 When the schema changes, `init` gains a migration from each earlier schema, run after
 a whole-project preflight, and project commands on an older schema direct users to it.

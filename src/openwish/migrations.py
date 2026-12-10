@@ -159,8 +159,9 @@ def plan_migration(root):
         # Recorded reviews are left exactly as they are.
         notes.append("Recorded reviews keep their current inputs; the next recorded review uses the "
                      "compact source form.")
-    # Schema 7 adds factory closure metadata and schema 8 the optional memory opt-in;
-    # older changes need no new fields, and a project without `memory` has memory off.
+    # Schema 7 adds factory closure metadata, schema 8 the optional memory opt-in and schema 9
+    # `memory.enabled`; older changes need no new fields, a project without `memory` has memory
+    # off, and settings without `enabled` stay on.
     writes["openwish/config.json"] = json.dumps({**config, "version": SCHEMA_VERSION},
                                                 indent=2, ensure_ascii=False) + "\n"
     return {"from": version, "writes": writes, "removals": removals, "notes": notes}

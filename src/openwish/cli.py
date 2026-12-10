@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import shlex
 import sys
 
 from . import __version__
@@ -116,10 +117,14 @@ def add_memory_parser(commands):
     parent = commands.add_parser("memory", help="Opt in to a memory provider, note lessons, give feedback, forget")
     sub = parent.add_subparsers(dest="memory_command", required=True)
     enable = sub.add_parser("enable", help="Opt this project in; the provider command is mapped per user")
-    enable.add_argument("--provider", default="owm")
-    enable.add_argument("--scope", choices=memory.SCOPES, default="local")
-    enable.add_argument("--budget", type=int, help="Recall token budget (default 4000)")
-    sub.add_parser("disable", help="Opt out; the provider keeps its data until you forget it")
+    enable.add_argument("--provider", help="Provider name (default: the current one, else owm)")
+    enable.add_argument("--scope", choices=memory.SCOPES, help="Default: the current scope, else local")
+    enable.add_argument("--budget", type=int, help="Recall token budget (default: the current one, else 4000)")
+    sub.add_parser("disable", help="Turn memory off and keep its settings and data, to enable again later")
+    remove = sub.add_parser("remove", help="Erase this project's memory and remove its settings")
+    remove.add_argument("--yes", action="store_true", help="Confirm erasing the provider's data")
+    remove.add_argument("--keep-data", action="store_true",
+                        help="Remove the settings only; the provider keeps the data under the old project ID")
     note = sub.add_parser("note", help="Record an observation an outcome event cannot capture")
     note.add_argument("--kind", choices=memory.KINDS, required=True)
     note.add_argument("--about", action="append", default=[], metavar="PATH", help="Anchor path; repeatable")
@@ -155,18 +160,27 @@ def memory_command(root, args):
     if command == "enable":
         settings = memory.enable(root, config, args.provider, args.scope, args.budget)
         print(f"Memory on: provider {settings['provider']}, scope {settings['scope']}, project {settings['project']}.")
-        if memory.provider_command(settings["provider"]) is None:
-            print(f"Map '{settings['provider']}' to a command in $XDG_CONFIG_HOME/openwish/memory.json "
-                  f'({{"providers": {{"{settings["provider"]}": "owm"}}}}) or set OW_MEMORY_COMMAND.')
+        name = settings["provider"]
+        found = memory.provider_command(name, root)
+        if found:
+            print(f"Provider command: {shlex.join(found)}.")
+        elif name == memory.REFERENCE_PROVIDER:
+            print(f"owm is not installed; {memory.INSTALL_HINT} (then, optionally, 'owm model fetch' "
+                  "for semantic recall), or map 'owm' to a command in "
+                  "$XDG_CONFIG_HOME/openwish/memory.json or OW_MEMORY_COMMAND.")
+        else:
+            print(f"Map '{name}' to a command in $XDG_CONFIG_HOME/openwish/memory.json "
+                  f'({{"providers": {{"{name}": "COMMAND"}}}}) or set OW_MEMORY_COMMAND.')
         return 0
     if command == "disable":
         settings = memory.disable(root, config)
-        print("Memory off." + (f" The provider keeps project {settings['project']}'s data; enable again to "
-                               "reuse it, or forget it first with 'ow memory forget --all --yes'."
-                               if isinstance(settings, dict) else ""))
+        print(f"Memory disabled; project {settings['project']} and its settings are kept. "
+              "'ow memory enable' turns it back on; 'ow memory remove --yes' erases it.")
         return 0
-    if "memory" not in config:
-        raise WishError("Memory is off for this project; opt in with 'ow memory enable'.")
+    if command == "remove":
+        return remove_memory(root, config, args)
+    if not memory.settings(config):
+        raise WishError(memory.off_message(config))
     provider = memory.Memory(root, config)
     project = load_project(root)
     if command in ("note", "feedback", "resolve"):
@@ -254,10 +268,35 @@ def memory_command(root, args):
     return 0
 
 
+def remove_memory(root, config, args):
+    """Erase the provider's data for this project, then drop the settings and local outbox."""
+    current = config.get("memory")
+    if not isinstance(current, dict):
+        raise WishError("Memory is not set up for this project.")
+    if args.keep_data:
+        memory.remove(root, config)
+        print(f"Memory removed; the provider keeps project {current.get('project')}'s data. "
+              "Enabling again starts a new, empty memory.")
+        return 0
+    if not args.yes:
+        raise WishError("remove erases this project's memory for good; confirm with --yes "
+                        "(or keep the data with --keep-data).")
+    provider = memory.Memory(root, {**config, "memory": {**current, "enabled": True}})
+    try:
+        result = provider.call("forget", {"all": True})
+    except memory.Unavailable as error:
+        raise WishError(f"Memory provider: {error}. Nothing was changed; retry when the provider is "
+                        "reachable, or remove the settings only with --keep-data.") from error
+    memory.remove(root, config)
+    print(f"Memory removed: forgot {len(result.get('forgotten') or [])} items; "
+          f"erasure {result.get('erasure', 'unknown')}.")
+    return 0
+
+
 def recall_memory(project, args, retrieve, files=()):
     """Recalled memory for context, or None with a warning; never fails the command."""
-    if "memory" not in project["config"]:
-        print("ow: memory: off for this project; opt in with 'ow memory enable'", file=sys.stderr)
+    if not memory.settings(project["config"]):
+        print(f"ow: memory: {memory.off_message(project['config'])[:-1].lower()}", file=sys.stderr)
         return None
     provider = memory.Memory(project["root"], project["config"])
     query = args.recall if args.command == "context" else args.query
@@ -275,7 +314,7 @@ def record_memory(root, args, result):
         config = project_config(root)
     except WishError:
         return
-    if "memory" not in config:
+    if not memory.settings(config):
         return
     provider = memory.Memory(root, config)
     try:
@@ -427,7 +466,7 @@ def run(args):
                     print(f"{label.replace('_', ' ').capitalize()}: {', '.join(keys)}")
             for warning in data["repository_warnings"]:
                 print("WARN " + warning)
-        if "memory" in project["config"]:
+        if memory.settings(project["config"]):
             provider = memory.Memory(root, project["config"])
             try:
                 count = len(provider.call("proposals", {}).get("proposals") or [])

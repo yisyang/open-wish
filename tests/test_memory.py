@@ -1,10 +1,13 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
+import unittest
 from unittest import mock
 
+from openwish import memory
 from openwish.storage import read_json, write_json
 
 from tests.support import ProjectCase
@@ -20,8 +23,12 @@ class MemoryCase(ProjectCase):
         self.home = Path(home.name)
         self.fake = self.home / "fake"
         self.fake.mkdir()
+        # A developer's own owm on PATH must not stand in for the fake provider.
+        path = os.pathsep.join(entry for entry in os.environ.get("PATH", "").split(os.pathsep)
+                               if not (entry and shutil.which("owm", path=entry)))
         environment = {"XDG_STATE_HOME": str(self.home / "state"), "XDG_CONFIG_HOME": str(self.home / "config"),
-                       "OW_MEMORY_COMMAND": f"{sys.executable} {FAKE}", "FAKE_MEMORY_DIR": str(self.fake)}
+                       "OW_MEMORY_COMMAND": f"{sys.executable} {FAKE}", "FAKE_MEMORY_DIR": str(self.fake),
+                       "PATH": path}
         patcher = mock.patch.dict(os.environ, environment)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -71,13 +78,56 @@ class OptInTests(MemoryCase):
         self.cli("check")
         self.cli("close", "C-001", "--by", "human")   # the opt-in did not stale the review
         self.cli("memory", "disable")
+        self.assertIs(read_json(self.root / "openwish/config.json")["memory"]["enabled"], False)
+
+    def test_disable_keeps_the_settings_and_enable_resumes_them(self):
+        self.fixture()
+        settings = self.enable("--scope", "team", "--budget", "1500")
+        disabled = self.cli("memory", "disable").stdout
+        self.assertIn(f"project {settings['project']} and its settings are kept", disabled)
+        config = read_json(self.root / "openwish/config.json")
+        self.assertEqual(config["memory"], {**settings, "enabled": False})
+        self.cli("check")
+        result = self.cli("task", "C-001/T-001", "in-progress")
+        self.assertEqual(self.calls(), [])
+        self.assertIn("disabled for this project", self.cli("memory", "status", success=False).stderr)
+        self.assertIn("disabled for this project", self.cli("context", "C-001", "--recall").stderr)
+        self.assertEqual(self.enable(), settings)
+        self.assertEqual(result.returncode, 0)
+
+    def test_remove_erases_the_provider_data_then_the_settings(self):
+        self.fixture()
+        project = self.enable()["project"]
+        self.cli("task", "C-001/T-001", "in-progress")
+        self.assertTrue(self.outbox(project) or self.events())
+        self.assertIn("confirm with --yes", self.cli("memory", "remove", success=False).stderr)
+        self.cli("memory", "disable")
+        removed = self.cli("memory", "remove", "--yes").stdout
+        self.assertIn("Memory removed: forgot", removed)
+        self.assertEqual([c["request"].get("all") for c in self.calls("forget")], [True])
         self.assertNotIn("memory", read_json(self.root / "openwish/config.json"))
+        self.assertFalse((self.home / "state/openwish/memory" / project).exists())
+        self.assertNotEqual(self.enable()["project"], project)
+
+    def test_remove_changes_nothing_when_the_provider_cannot_erase(self):
+        self.fixture()
+        settings = self.enable()
+        with mock.patch.dict(os.environ, {"OW_MEMORY_COMMAND": f"{sys.executable} -c 'import sys; sys.exit(3)'"}):
+            error = self.cli("memory", "remove", "--yes", success=False).stderr
+        self.assertIn("Nothing was changed", error)
+        self.assertEqual(read_json(self.root / "openwish/config.json")["memory"], settings)
+        kept = self.cli("memory", "remove", "--keep-data").stdout
+        self.assertIn(f"keeps project {settings['project']}'s data", kept)
+        self.assertEqual(self.calls("forget"), [])
+        self.assertNotIn("memory", read_json(self.root / "openwish/config.json"))
+        self.assertIn("not set up", self.cli("memory", "remove", "--keep-data", success=False).stderr)
 
     def test_invalid_memory_settings_fail_check(self):
         config = self.root / "openwish/config.json"
-        write_json(config, {**read_json(config), "memory": {"provider": "Bad Name!", "contract": 2, "project": ""}})
+        write_json(config, {**read_json(config), "memory": {"provider": "Bad Name!", "contract": 2, "project": "",
+                                                          "enabled": "no"}})
         out = self.cli("check", success=False).stdout
-        for field in ("memory.provider", "memory.contract", "memory.project"):
+        for field in ("memory.provider", "memory.contract", "memory.project", "memory.enabled"):
             self.assertIn(field, out)
 
     def test_provider_names_never_run_commands_from_the_repository(self):
@@ -94,6 +144,46 @@ class OptInTests(MemoryCase):
         with mock.patch.dict(os.environ, {"OW_MEMORY_COMMAND": ""}):
             self.deliver()
         self.assertTrue(self.events())
+
+
+    def fake_owm(self, directory):
+        directory.mkdir(parents=True, exist_ok=True)
+        script = directory / "owm"
+        script.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE} \"$@\"\n")
+        script.chmod(0o755)
+        return script
+
+    @unittest.skipIf(os.name == "nt", "uses a POSIX shell script as owm")
+    def test_owm_on_path_serves_as_the_reference_provider(self):
+        self.fixture()
+        script = self.fake_owm(self.home / "bin")
+        with mock.patch.dict(os.environ, {"OW_MEMORY_COMMAND": "",
+                                          "PATH": f"{script.parent}{os.pathsep}{os.environ['PATH']}"}):
+            enabled = self.cli("memory", "enable")
+            self.assertIn(f"Provider command: {script}.", enabled.stdout)
+            self.assertIsNone(memory.provider_command("other", self.root))
+            self.cli("task", "C-001/T-001", "in-progress")
+        self.assertTrue(self.events())
+
+    @unittest.skipIf(os.name == "nt", "uses a POSIX shell script as owm")
+    def test_path_fallback_skips_the_project_relative_entries_and_other_names(self):
+        self.fixture()
+        inside = self.fake_owm(self.root / "bin")
+        relative = self.fake_owm(self.home / "rel")
+        other = self.home / "other-bin"
+        other.mkdir()
+        (other / "other").symlink_to(relative)
+        path = os.pathsep.join([str(inside.parent), os.path.relpath(relative.parent), str(other),
+                                os.environ["PATH"]])
+        with mock.patch.dict(os.environ, {"OW_MEMORY_COMMAND": "", "PATH": path}):
+            self.assertIsNone(memory.provider_command("owm", self.root))
+            self.assertIsNone(memory.provider_command("other", self.root))
+            enabled = self.cli("memory", "enable")
+            self.assertIn("owm is not installed; install it with 'uv tool install ow-memory-manager'",
+                          enabled.stdout)
+            result = self.cli("task", "C-001/T-001", "in-progress")
+            self.assertIn("install it with 'uv tool install ow-memory-manager'", result.stderr)
+        self.assertEqual(self.calls(), [])
 
 
 class EventTests(MemoryCase):

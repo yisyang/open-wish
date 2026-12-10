@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import uuid
@@ -65,16 +66,35 @@ def memory_errors(config):
         errors.append("config: memory.recall_token_budget must be a nonnegative integer")
     if value.get("scope", "local") not in SCOPES:
         errors.append("config: memory.scope must be local or team")
+    if type(value.get("enabled", True)) is not bool:
+        errors.append("config: memory.enabled must be true or false")
     return errors
 
 
-def enable(root, config, provider="owm", scope="local", budget=None):
-    """Opt in, keeping an existing project ID so a re-enabled project keeps its memory."""
+def settings(config):
+    """The memory settings when memory is on; None when absent, disabled or unclear."""
+    value = config.get("memory")
+    return value if isinstance(value, dict) and value.get("enabled", True) is True else None
+
+
+def off_message(config):
+    if isinstance(config.get("memory"), dict):
+        return "Memory is disabled for this project; turn it back on with 'ow memory enable'."
+    return "Memory is off for this project; opt in with 'ow memory enable'."
+
+
+def state_base():
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "openwish" / "memory"
+
+
+def enable(root, config, provider=None, scope=None, budget=None):
+    """Opt in or back in. Existing settings, including the project ID, are kept unless overridden."""
     current = config.get("memory") if isinstance(config.get("memory"), dict) else {}
-    memory = {"provider": provider, "contract": CONTRACT, "project": current.get("project") or str(uuid.uuid4()),
+    memory = {"provider": provider or current.get("provider") or "owm", "contract": CONTRACT,
+              "project": current.get("project") or str(uuid.uuid4()),
               "recall_token_budget": budget if budget is not None else current.get("recall_token_budget",
                                                                                    DEFAULT_BUDGET),
-              "scope": scope}
+              "scope": scope or current.get("scope") or "local", "enabled": True}
     errors = memory_errors({"memory": memory})
     if errors:
         raise WishError("; ".join(errors))
@@ -83,28 +103,68 @@ def enable(root, config, provider="owm", scope="local", budget=None):
 
 
 def disable(root, config):
-    memory = config.get("memory")
-    write_json(contained(root, "openwish/config.json"), {k: v for k, v in config.items() if k != "memory"})
+    """Turn memory off and keep its settings, so enabling again reuses the same memory."""
+    current = config.get("memory")
+    if not isinstance(current, dict):
+        raise WishError("Memory is not set up for this project.")
+    memory = {**current, "enabled": False}
+    write_json(contained(root, "openwish/config.json"), {**config, "memory": memory})
     return memory
 
 
-def provider_command(name):
-    """The user's command for a provider name: OW_MEMORY_COMMAND, else their memory.json."""
+def remove(root, config):
+    """Drop the memory settings and this project's local outbox; erasing provider data is the caller's."""
+    current = config.get("memory")
+    if not isinstance(current, dict):
+        raise WishError("Memory is not set up for this project.")
+    write_json(contained(root, "openwish/config.json"), {k: v for k, v in config.items() if k != "memory"})
+    project = current.get("project")
+    if isinstance(project, str) and PROJECT_ID.fullmatch(project):
+        shutil.rmtree(state_base() / project, ignore_errors=True)
+    return current
+
+
+REFERENCE_PROVIDER = "owm"
+INSTALL_HINT = "install it with 'uv tool install ow-memory-manager'"
+
+
+def provider_command(name, root=None):
+    """The user's command for a provider name: OW_MEMORY_COMMAND, else their memory.json,
+    else, for the reference provider only, its executable on PATH."""
     if os.environ.get("OW_MEMORY_COMMAND"):
         return shlex.split(os.environ["OW_MEMORY_COMMAND"])
     base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     path = base / "openwish" / "memory.json"
-    if not path.is_file():
-        return None
-    try:
-        command = read_json(path).get("providers", {}).get(name)
-    except (WishError, AttributeError):
-        return None
+    command = None
+    if path.is_file():
+        try:
+            command = read_json(path).get("providers", {}).get(name)
+        except (WishError, AttributeError):
+            command = None
     if isinstance(command, str) and command.strip():
         return shlex.split(command)
     if isinstance(command, list) and command and all(isinstance(part, str) and part for part in command):
         return command
-    return None
+    return reference_on_path(root) if name == REFERENCE_PROVIDER else None
+
+
+def reference_on_path(root=None):
+    """`owm` from absolute PATH entries outside the project, so a repository can't supply it.
+
+    Only the reference provider's own name resolves this way: a provider name in
+    config.json never becomes an arbitrary program.
+    """
+    inside = Path(root).resolve() if root else None
+    entries = []
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        if not entry or not os.path.isabs(entry):
+            continue
+        resolved = Path(entry).resolve()
+        if inside and (resolved == inside or inside in resolved.parents):
+            continue
+        entries.append(entry)
+    found = shutil.which(REFERENCE_PROVIDER, path=os.pathsep.join(entries)) if entries else None
+    return [found] if found else None
 
 
 def now():
@@ -120,15 +180,14 @@ class Memory:
 
     def __init__(self, root, config, *, stderr=None):
         self.root = Path(root).resolve()
-        self.settings = config.get("memory")
+        self.settings = settings(config)
         self.stderr = stderr or sys.stderr
         self.warned = set()
         self.info = None
         if self.settings:
             self.project = self.settings["project"]
-            self.command = provider_command(self.settings["provider"])
-            base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
-            self.state_dir = base / "openwish" / "memory" / self.project
+            self.command = provider_command(self.settings["provider"], self.root)
+            self.state_dir = state_base() / self.project
 
     @property
     def enabled(self):
@@ -146,7 +205,9 @@ class Memory:
     # ------------------------------------------------------------------ transport
     def _run(self, operation, request):
         if not self.command:
-            raise Unavailable(f"no command is mapped for provider '{self.settings['provider']}'; set "
+            name = self.settings["provider"]
+            hint = f"{INSTALL_HINT}, " if name == REFERENCE_PROVIDER else ""
+            raise Unavailable(f"no command is mapped for provider '{name}'; {hint}set "
                               "OW_MEMORY_COMMAND or add it to $XDG_CONFIG_HOME/openwish/memory.json. "
                               "Memory is off for this command")
         payload = {"contract": CONTRACT, "project": self.project, "root": str(self.root),

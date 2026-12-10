@@ -2,10 +2,11 @@ import json
 from pathlib import Path
 
 from openwish.integrations import asset, load_manifest
+from openwish.memory import settings as memory_settings
 from openwish.migrations import apply_migration, plan_migration
 from openwish.scaffold import initialize
 from openwish.storage import SCHEMA_VERSION, WishError, read_json, write_json
-from openwish.workflow import digest, validate_review
+from openwish.workflow import config_digest, validate_review
 
 from tests.support import ProjectCase
 
@@ -160,6 +161,15 @@ class MigrationTests(ProjectCase):
     def test_schema_7_upgrade_preserves_the_existing_passing_review(self):
         self.upgrade_preserves_review(7)
 
+    def test_schema_8_upgrade_preserves_the_review_and_keeps_memory_on(self):
+        config = self.root / "openwish/config.json"
+        settings = {"provider": "owm", "contract": 1, "project": "p-8", "recall_token_budget": 4000,
+                    "scope": "local"}
+        write_json(config, {**read_json(config), "memory": settings})
+        self.upgrade_preserves_review(8)
+        self.assertEqual(read_json(config)["memory"], settings)
+        self.assertIsNotNone(memory_settings(read_json(config)))
+
     def upgrade_preserves_review(self, version):
         self.fixture()
         self.finish_tasks()
@@ -168,7 +178,7 @@ class MigrationTests(ProjectCase):
         old_config = {**read_json(config), "version": version}
         write_json(config, old_config)
         path = self.root / "openwish/changes/C-001/review.json"
-        review["inputs"]["config"] = digest(old_config)
+        review["inputs"]["config"] = config_digest(old_config)
         write_json(path, review)
         self.assertIn("run 'ow init' to migrate", self.cli("check", success=False).stderr)
         before = self.files()
