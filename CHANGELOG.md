@@ -2,7 +2,10 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc12
+
+Memory works in coordinated rounds: parallel worktrees share it safely, and recall
+costs about a second in a large repository.
 
 ### Fixed
 
