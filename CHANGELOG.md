@@ -2,7 +2,10 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc13
+
+Memory finds the lessons a change needs by meaning, and coordinated rounds can
+record which lessons on trial held.
 
 ### Changed
 
