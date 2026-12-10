@@ -53,7 +53,8 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
    tick cadence, payload size, log volume, retention), each with its rate. Name plan
    misses (a missing provider, a late decision, a foundational design reworked),
    each with its cause. A recurring lesson sharpens or replaces a project policy rule,
-   for the human to accept; a gap in OW's guidance goes to OW's maintainers.
+   for the human to accept; a gap in OW's guidance goes to OW's maintainers. With memory
+   on, note each plan miss and caught pitfall.
    - Default mode: ask once for human acceptance (A/B/C),
      after all available work is done. Only after actual acceptance:
      `ow close C-001 --by human`.

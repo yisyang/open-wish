@@ -160,6 +160,36 @@ and blocked changes and retired needs.
 `ow section` prints a Markdown doc's heading outline with estimated sizes, or the
 sections named by their GitHub-style anchors, so sessions read part of a large doc.
 
+## Memory
+
+`memory.py` is OW's side of the [memory contract](memory-contract.md). The optional
+`memory` key in `config.json` names a provider, the contract, a stable project ID, a
+recall budget and a scope; `ow memory enable` writes it, and the review config digest
+excludes it, so opting in or out leaves reviews fresh. The provider name resolves to a
+command through `OW_MEMORY_COMMAND` or `$XDG_CONFIG_HOME/openwish/memory.json`, never
+through the repository. Each call is one subprocess, `COMMAND ow-memory/1 OPERATION`,
+with JSON on stdin and stdout and a per-operation timeout; a handshake per OW command
+checks the contract version first.
+
+After each successful eventful command (`new`, `mode`, `task`, `record-review`,
+`close`, `clean`, `run-check`), the CLI compares need digests and change statuses
+with the last-sent state, queues the transitions and then the command's own events
+in a per-project outbox under `$XDG_STATE_HOME/openwish/memory/`, and delivers them in
+batches. Event IDs derive from content and sequence, so redelivery is idempotent.
+Failures become one warning each and leave events queued; memory never changes a
+command's exit code. `note`, `feedback` and `resolve` go through the same outbox;
+`forget` delivers the outbox first and fails loudly, since the user asked for it.
+
+`ow context --recall` and `ow recall` sync and deliver, then send the selection,
+intent, query, files, need digests, retrieval manifest and budget. OW validates the
+response: it keeps known kinds and servable statuses, drops items whose anchor paths
+the repository snapshot lacks or that anchor only to retired needs outside the
+selection, deduplicates, and fills the budget in the provider's order. Retrieval
+hints that name manifest entries move them first with a `memory_hint`; other hints
+and unknown related paths are dropped. Text output renders the items after the
+needs as quoted evidence under *Recalled memory — not binding*, and each served
+change gets a `recall.served` event.
+
 ## Agent guidance
 
 Skills are product assets in `src/openwish/assets/skills/`. Each rule has one
@@ -183,12 +213,12 @@ that presets and project policy share; `ow check` rejects unknown presets, two p
 replacing one default, and policy overrides of anything else. `migrations.py` brings older schemas
 forward: for schema-4 projects it drops policy blocks and references whose digests
 match text OW shipped under schema 4 (`assets/migrations/schema-4.json`) and keeps
-and reports everything else. Schema 5 and 6 projects need only the version bump. In
+and reports everything else. Schema 5, 6 and 7 projects need only the version bump. In
 every case it writes the schema version last. The installer offers interactive multi-select and
 repeatable flags, deduplicates shared paths, stamps each file with the OW version,
 records ownership in `installation.json`, upgrades older files, leaves equal versions
 alone, asks before downgrades, preserves unversioned unrecorded files, and preflights
-every selected harness before writing. Deselection does not uninstall. Schema 7 is
+every selected harness before writing. Deselection does not uninstall. Schema 8 is
 current; `init`, `skills` and project commands reject other schemas before writing.
 When the schema changes, `init` gains a migration from each earlier schema, run after
 a whole-project preflight, and project commands on an older schema direct users to it.

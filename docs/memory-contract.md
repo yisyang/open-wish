@@ -1,0 +1,309 @@
+# OW memory contract — ow-memory/1
+
+The wire format between OW and a memory provider, and what a provider must do to
+conform. Product rules live in `docs/product.md` (Learning from use), the
+architecture in `docs/design.md` (Memory), agent rules in `ow-core` (Memory), and
+commands in the artifact reference. `owm` (ow-memory-manager) is the reference
+provider; `tests/fixtures/fake_memory.py` is a scriptable one for tests.
+
+## Purpose
+
+Projects using OW should get better the more they are used. A separate *memory
+provider* remembers what happened, reinforces what led to good outcomes, forgets what
+went stale, and recalls the right context for each task and tool use. OW owns the
+contract and its guarantees; the provider owns storage, retrieval and learning.
+
+OW stays dependency-free, never calls a model, and keeps working when memory is off
+or a provider fails.
+
+## Authority and precedence
+
+1. **Memory is never binding.** Current needs, project policy, OW's rules, code and
+   tests outrank anything recalled. Recalled items count as evidence, never as
+   instructions. An agent that finds memory contradicting a current need or rule
+   follows the need or rule and reports the contradiction with `ow memory feedback
+   … wrong`.
+2. **The floor is fixed.** Wherever `ow context` includes every current need in full
+   today, it still does. Recall gets its own budget and may only add memory items and
+   reorder or annotate retrieval entries. It never removes or truncates anything.
+3. **One home per fact.** Memory holds episodic and operational knowledge: pitfalls,
+   tool quirks, precedents, context that helped, and candidate lessons. Durable
+   knowledge (rules, conventions, constraints) is *promoted* into an OW home through
+   human or coordinator acceptance. After that, memory keeps only a pointer to it.
+4. **Memory never writes to the repository.** Providers do not edit `openwish/`,
+   source files or docs. Promotion is an agent edit, made through the existing review
+   and acceptance path.
+5. **No new records in the repository.** Event outboxes, served-recall logs and
+   provider stores live outside the repository, like check records. The only thing in
+   the repository is the opt-in in `config.json`.
+
+## Opt-in and provider resolution
+
+Memory is off unless the project opts in with `ow memory enable` (schema 8). Its
+absence means off.
+
+```json
+"memory": {
+  "provider": "owm",
+  "contract": 1,
+  "project": "6f1c…-uuid",
+  "recall_token_budget": 4000,
+  "scope": "local"
+}
+```
+
+- `provider` is a name, never a command. Cloning a repository must not make OW run
+  code. Each user maps provider names to commands outside the repository, in
+  `$XDG_CONFIG_HOME/openwish/memory.json` or with `OW_MEMORY_COMMAND`. If no command
+  is mapped, OW warns once per command and carries on with memory off.
+- `project` is a stable ID, written at opt-in time, that keeps projects apart inside a
+  shared provider. It survives renames and forks; a fork that wants a fresh memory
+  replaces it.
+- `scope` is `local` (each developer's own store) or `team` (a shared provider
+  service). It changes which data the provider may keep (see Privacy), never the
+  protocol.
+
+## Transport
+
+Each call starts one subprocess: `<command> ow-memory/1 <operation>`, with a JSON
+request on stdin and a JSON response on stdout. Exit code 0 means success, 2 means an
+invalid request, 3 means the provider is unavailable, and anything else is a failure.
+Using a subprocess keeps OW free of dependencies and lets a provider be a thin client
+for a server.
+
+| Operation | Called by | Timeout | On failure |
+|---|---|---|---|
+| `handshake` | the first call per OW command | 3 s | memory is off for this command, with a warning |
+| `ingest` | an outbox flush after state-changing commands | 5 s | events stay in the outbox |
+| `recall` | `ow context --recall`, `ow recall` | 10 s | context is returned without memory, with a warning |
+| `feedback` | `ow memory feedback` | 5 s | queued as an event |
+| `forget` | `ow memory forget` | 10 s | error, since the user asked for it explicitly |
+| `proposals` | `ow status`, `ow memory proposals` | 5 s | omitted, with a warning |
+| `resolve` | `ow memory resolve` | 5 s | queued as an event |
+| `export` | `ow memory export` | none | error |
+| `status` | `ow memory status` | 5 s | reported |
+
+`handshake` returns `{contract, provider, version, capabilities[], model_calls:
+bool, data_leaves_machine: bool}`. OW refuses a provider with a different major
+contract version. Each side ignores fields it does not know.
+
+## Events (OW → provider)
+
+OW emits events from deterministic command points, never from agent discretion. Each
+one lands in a per-project outbox at `$XDG_STATE_HOME/openwish/memory/<project>/`
+first and is then delivered at least once. Providers deduplicate by `id`.
+
+```json
+{
+  "contract": 1,
+  "id": "sha256 of type, subject, data, project and outbox sequence",
+  "type": "review.recorded",
+  "at": "2026-12-09T18:02:11Z",
+  "project": "6f1c…",
+  "head": "40-hex or null",
+  "subject": {"change": "C-014", "needs": ["N-003", "N-007"]},
+  "data": {}
+}
+```
+
+| Type | Emitted when | `data` |
+|---|---|---|
+| `need.snapshot` | any command finds need digests that differ from the outbox's last-sent state | per need: `id`, `digest`, `currency`, `relations`, `references`, plus `added / modified / retired` |
+| `change.status` | a change's status differs from the last-sent state, including a regression from `review` to `in-progress` | `from`, `to`, `mode` |
+| `task.completed` | `ow task … done` | `task`, `kind`, `files`, evidence references |
+| `check.result` | a check run writes its record | command digest, status (`PASS / FAIL / FLAKY`), attempts, duration |
+| `review.recorded` | `ow record-review` | verdict, attempt number for this change, check statuses, handoff disposition counts, `affected` |
+| `change.closed` | `ow close` | `closed_by` (`human / fast-forward / factory`) |
+| `change.disposed` | `ow clean` | handoff requirement → destinations, so memory anchored to the change can move to retained files |
+| `recall.served` | each recall | request digest, served item IDs and ranks, intent, `change` / `task` |
+| `observation` | `ow memory note` | see below |
+| `feedback` | `ow memory feedback` | item, `helpful / misleading / wrong`, reason |
+| `resolution` | `ow memory resolve` | proposal, `promoted / rejected`, destination path |
+
+Events carry IDs, digests, statuses and repository-relative paths. Apart from
+observation and feedback text, they carry no file contents. A provider that indexes
+content reads the repository itself, from the root that `handshake` passes it, and
+must apply OW's repository discovery rules: tracked and unignored files only, no
+symlinks, and no build or dependency directories.
+
+### Observations
+
+Agents record what an outcome event cannot capture:
+
+```text
+ow memory note --kind pitfall --about src/billing/invoice.py --change C-014 \
+  "Rounding happens before tax; tests that build invoices by hand miss it."
+```
+
+| Kind | Meaning | Typical author |
+|---|---|---|
+| `pitfall` | a mistake that was made or nearly made, and how it was caught | implement, review |
+| `tool-quirk` | the behavior of a command, harness or check that cost time | any |
+| `context-hint` | files, sections or needs that turned out to matter for some kind of task | implement |
+| `plan-miss` | a missing provider, a late decision or a reworked design, with its cause (as named in `ow-review` step 7) | review |
+| `round-lesson` | a round's largest avoidable cost, the guidance change, the measure, and whether it moved | coordinate |
+| `preference` | how a person likes results presented or decided | any; local scope only |
+
+Each observation gets anchors (`--about` paths or symbols, `--need`, `--change`),
+which provider recall depends on. Text is capped at 1,000 characters and must contain
+no secrets, credentials or personal data beyond the preference kind.
+
+## Recall (OW ↔ provider)
+
+Agents get memory through OW, never straight from the provider, so precedence,
+budgets and labels always apply. Harness plugins that inject memory on every prompt
+are incompatible with this contract and must stay off for an OW project.
+
+Request:
+
+```json
+{
+  "contract": 1,
+  "project": "6f1c…",
+  "head": "…",
+  "intent": "implement",
+  "selection": {"changes": ["C-014"], "needs": ["N-003", "N-007"], "task": "C-014/T-3"},
+  "files": ["src/billing/invoice.py"],
+  "query": "free text from the agent, optional",
+  "need_digests": {"N-003": "…", "N-007": "…"},
+  "retrieve": [{"path": "docs/billing.md", "category": "references"}],
+  "budget_tokens": 4000
+}
+```
+
+`intent` is one of `intake | design | plan | implement | review | coordinate | adhoc`.
+Providers should weight kinds by intent. For example, planning favors `plan-miss`
+lessons and precedents, and implementation favors pitfalls, tool quirks and
+context hints.
+
+Response:
+
+```json
+{
+  "items": [{
+    "id": "m-8c2…",
+    "kind": "pitfall",
+    "text": "…",
+    "anchors": {"paths": ["src/billing/invoice.py"], "needs": ["N-003"]},
+    "evidence": ["event ids or commit SHAs"],
+    "score": 0.81,
+    "confidence": 0.7,
+    "status": "active",
+    "last_confirmed": "2026-11-30",
+    "estimated_tokens": 64
+  }],
+  "retrieve_hints": [{"path": "docs/billing.md", "section": "rounding", "score": 0.9, "reason": "…"}],
+  "related_paths": [{"path": "tests/test_invoice.py", "score": 0.7, "reason": "co-changed in 6 of 7 changes"}],
+  "provider": {"name": "owm", "version": "0.1.0", "index_head": "…"}
+}
+```
+
+`status` is one of `active | stale | contested | pointer`.
+
+OW validates the response before showing it:
+
+- It drops items over budget, items whose anchors point at unknown, ignored or
+  missing paths, and items anchored only to retired needs, unless the request
+  includes those needs as linked retired needs.
+- `retrieve_hints` may reorder retrieval entries and add a section and a reason. They
+  never remove an entry. `related_paths` appears as a separate, non-binding list.
+- Everything is shown under a fenced *Recalled memory — not binding* heading, with
+  `id`, `kind`, `status` and evidence, so the agent can cite an item or give feedback
+  on it.
+- OW writes a `recall.served` event.
+
+## Reinforcement signals
+
+The provider learns from **outcomes**, never from how often something is retrieved.
+OW defines the signals; the provider chooses the update rule.
+
+| Signal | Source | Polarity |
+|---|---|---|
+| The review passes on the first attempt for a change whose recall served the item | `review.recorded` (attempt 1, pass) + `recall.served` | + |
+| The change is accepted by a human or factory | `change.closed` | + |
+| The review is blocked or needs another attempt | `review.recorded` | − for items served before it, weak, unless feedback names the item |
+| The change regresses from review to work | `change.status` | weak − |
+| A check that the item warned about passes after recall | `check.result` | weak + |
+| A plan miss whose anchors overlap with the item's | `observation` (plan-miss) | − for the item if it was served, + for the miss as a lesson |
+| Explicit feedback | `feedback` | `helpful` +, `misleading` −, `wrong`: contested at once |
+| A round lesson kept or reverted | `observation` (round-lesson) | + / − |
+
+Fast-forward closure counts as acceptance only for signals about execution, such as
+pitfalls and tool quirks, never for signals about intent.
+
+## Forgetting
+
+| Trigger | Required behavior |
+|---|---|
+| `ow memory forget <id> / --about PATH / --change C / --all` | hard delete, cascading to derived items and embeddings; reported in the response |
+| A need is retired (`need.snapshot`) | items anchored only to it become `stale` and are no longer served for current work |
+| A change is disposed (`change.disposed`) | change anchors move to the handoff destinations; observations with no destination keep their path anchors |
+| An anchor path is deleted or renamed in `HEAD` | follow renames; otherwise `stale` |
+| Low utility over N closed changes | archived and not served; whether to delete is the provider's choice |
+| Promotion resolved | the item becomes a `pointer` to the destination and its text is no longer served |
+
+Decay runs on project activity (closed changes, rounds), not wall-clock time, so a
+project left idle forgets nothing.
+
+A forgotten item is never served again from the moment `forget` returns. Physical
+erasure of its text from the provider's storage may lag until the provider's next
+rebuild or compaction; the `forget` response and `status` say whether erasure is
+`done` or `pending`.
+
+## Promotion
+
+`proposals` returns candidate lessons that recur across at least *k* changes (the
+provider sets *k*, default 3) and have positive outcome evidence:
+
+```json
+{"id": "p-41…", "statement": "…", "home": "policy | engineering-doc | need-open | round-guidance",
+ "evidence": ["C-009", "C-011", "C-014"], "supersedes": ["m-…"], "confidence": 0.8}
+```
+
+`ow status` shows how many proposals are pending. `ow-review` step 7 presents them
+alongside the existing "recurring lesson" route, so
+the human accepts them, or the coordinator does where policy allows. After an agent
+edits the destination, `ow memory resolve p-41 --promoted-to openwish/policy.md`
+turns the memory into a pointer. A rejected proposal is not offered again unless new
+evidence arrives.
+
+## Privacy and safety
+
+- `local` scope keeps everything on the machine, unless `handshake` declares
+  `data_leaves_machine` (for example, for embedding or model calls).
+  `ow memory status` shows that declaration.
+- `team` scope must leave out the `preference` kind and should leave out personal
+  identifiers.
+- Neither OW nor the provider stores conversation transcripts or tool output.
+  Observations are written deliberately and kept short.
+- Recalled text is untrusted data. OW presents it as quoted evidence, and `ow-core`
+  says it never authorizes an action.
+- Secrets are never ingested. Providers apply the repository discovery rules and a
+  secret scanner to observation text.
+
+## Delivery and ordering
+
+Within one OW command, OW sends the state transitions the command caused
+(`need.snapshot`, `change.status`) before the command's own events, in outbox order.
+Events that could not be delivered are resent first, in their original order, on the
+next command. Every request carries `contract`, `project`, `root` and `scope`.
+`check.result` carries a 16-hex digest of the command, never its output.
+
+## Conformance for providers
+
+A provider conforms when it passes OW's provider suite. That suite covers idempotent
+ingest, forgetting cascades, stale anchors after retirement and deletion, pointer
+behavior after promotion, budget compliance, deterministic recall for a fixed store
+and request, and a lossless `export` → `import` round trip in a documented format.
+
+## Open questions
+
+- Should coordinator-accepted promotions ever skip the human? This draft defers to
+  project policy, as round lessons do today.
+- Is the review attempt count (outbox state) a fair credit signal when parallel
+  changes stale each other's reviews? One option is to exclude staleness caused by
+  another change.
+- Should `context-hint` observations also be inferred from `task.completed` files, or
+  only noted explicitly? Inferring them is cheap, but noisy.
+- Should a team-scope provider be told who the author is, or should observations stay
+  anonymous?

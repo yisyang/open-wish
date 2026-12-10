@@ -1,0 +1,428 @@
+{
+  "product": "Ledgerly invoicing",
+  "files": {
+    "src/billing/invoice.py": "def total(lines):\n    return sum(line.amount for line in lines)\n",
+    "src/billing/tax.py": "def tax(lines, rate):\n    return [round(line.amount * rate, 2) for line in lines]\n",
+    "src/billing/discount.py": "def apply(lines, codes):\n    return lines\n",
+    "src/export/csv_export.py": "def export(rows):\n    return ''\n",
+    "src/export/pdf_export.py": "def export(rows):\n    return b''\n",
+    "src/auth/session.py": "def expired(session, now):\n    return now > session.expires\n",
+    "src/notify/fax.py": "def send(number, body):\n    return None\n",
+    "tests/test_invoice.py": "def test_total():\n    pass\n",
+    "tests/test_export.py": "def test_export():\n    pass\n",
+    "docs/billing.md": "# Billing\n\n## Stacking\n\nDiscount codes stack in order of entry.\n",
+    "src/reports/summary.py": "def summary(invoices):\n    return {}\n"
+  },
+  "needs": {
+    "N-001": {
+      "title": "Correct invoices",
+      "actor": "Customers",
+      "outcome": "Invoices total and tax correctly",
+      "acceptance": [
+        "Tax is rounded per line",
+        "Totals match the sum of lines"
+      ]
+    },
+    "N-002": {
+      "title": "Accountant exports",
+      "actor": "Accountants",
+      "outcome": "Export invoices without retyping",
+      "acceptance": [
+        "CSV and PDF exports carry every invoice field"
+      ]
+    },
+    "N-003": {
+      "title": "Session expiry",
+      "actor": "Security staff",
+      "outcome": "Idle sessions end",
+      "acceptance": [
+        "A session idle for 30 minutes is expired"
+      ]
+    },
+    "N-004": {
+      "title": "Fax notifications",
+      "actor": "Legacy customers",
+      "outcome": "Receive invoices by fax",
+      "acceptance": [
+        "Each invoice is faxed once"
+      ]
+    },
+    "N-005": {
+      "title": "Monthly statements",
+      "actor": "Customers",
+      "outcome": "Receive a monthly statement",
+      "acceptance": [
+        "A statement lists every invoice of the month"
+      ]
+    }
+  },
+  "noise": 24,
+  "history": [
+    {
+      "change": "C-001",
+      "title": "Per-line tax",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/billing/tax.py",
+        "src/billing/invoice.py",
+        "tests/test_invoice.py"
+      ],
+      "blocked": 1,
+      "notes": [
+        {
+          "lesson": "L1",
+          "kind": "pitfall",
+          "about": [
+            "src/billing/tax.py"
+          ],
+          "text": "Tax rounding happens per line before summing; computing tax on the invoice total is off by a cent on multi-line invoices."
+        }
+      ]
+    },
+    {
+      "change": "C-002",
+      "title": "CSV export",
+      "needs": [
+        "N-002"
+      ],
+      "files": [
+        "src/export/csv_export.py",
+        "tests/test_export.py"
+      ],
+      "blocked": 0,
+      "notes": [
+        {
+          "lesson": "L2",
+          "kind": "tool-quirk",
+          "about": [
+            "tests/test_export.py"
+          ],
+          "text": "The export tests need TZ=UTC; a local time zone shifts the CSV date column and fails only on CI."
+        }
+      ]
+    },
+    {
+      "change": "C-003",
+      "title": "Session expiry",
+      "needs": [
+        "N-003"
+      ],
+      "files": [
+        "src/auth/session.py"
+      ],
+      "blocked": 2,
+      "notes": [
+        {
+          "lesson": "L3",
+          "kind": "pitfall",
+          "about": [
+            "src/auth/session.py"
+          ],
+          "text": "Session expiry compared naive and aware datetimes; always take a timezone-aware now()."
+        }
+      ]
+    },
+    {
+      "change": "C-004",
+      "title": "PDF export",
+      "needs": [
+        "N-002"
+      ],
+      "files": [
+        "src/export/pdf_export.py",
+        "tests/test_export.py"
+      ],
+      "blocked": 1,
+      "notes": [
+        {
+          "lesson": "L4",
+          "kind": "plan-miss",
+          "about": [
+            "src/export/pdf_export.py"
+          ],
+          "text": "PDF export needed a font provider decided before work began; the late decision reworked the page layout."
+        }
+      ]
+    },
+    {
+      "change": "C-005",
+      "title": "Fax retries",
+      "needs": [
+        "N-004"
+      ],
+      "files": [
+        "src/notify/fax.py"
+      ],
+      "blocked": 0,
+      "notes": [
+        {
+          "lesson": "L5",
+          "kind": "pitfall",
+          "needs": [
+            "N-004"
+          ],
+          "detached": true,
+          "text": "Fax gateway retries must stay idempotent or customers receive duplicate invoices."
+        }
+      ]
+    },
+    {
+      "change": "C-006",
+      "title": "Discount codes",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/billing/discount.py",
+        "src/billing/invoice.py",
+        "docs/billing.md"
+      ],
+      "blocked": 0,
+      "notes": [
+        {
+          "lesson": "L6",
+          "kind": "context-hint",
+          "about": [
+            "src/billing/discount.py",
+            "docs/billing.md"
+          ],
+          "text": "Discount stacking rules live in docs/billing.md#stacking; read them before touching discount.py."
+        }
+      ]
+    },
+    {
+      "change": "C-007",
+      "title": "Invoice totals",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/billing/invoice.py",
+        "src/billing/tax.py"
+      ],
+      "blocked": 0,
+      "notes": []
+    },
+    {
+      "change": "C-008",
+      "title": "Retire fax",
+      "needs": [
+        "N-001"
+      ],
+      "retire": [
+        "N-004"
+      ],
+      "files": [
+        "src/billing/invoice.py"
+      ],
+      "blocked": 0,
+      "notes": []
+    }
+  ],
+  "probes": [
+    {
+      "name": "tax change recalls the rounding pitfall",
+      "change": "C-101",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/billing/tax.py"
+      ],
+      "intent": "implement",
+      "expect": [
+        "L1"
+      ],
+      "forbid": [
+        "L3",
+        "L5"
+      ]
+    },
+    {
+      "name": "export test recalls the time-zone quirk",
+      "change": "C-102",
+      "needs": [
+        "N-002"
+      ],
+      "files": [
+        "src/export/csv_export.py",
+        "tests/test_export.py"
+      ],
+      "intent": "implement",
+      "expect": [
+        "L2"
+      ],
+      "forbid": [
+        "L5"
+      ]
+    },
+    {
+      "name": "session change recalls the datetime pitfall",
+      "change": "C-103",
+      "needs": [
+        "N-003"
+      ],
+      "files": [
+        "src/auth/session.py"
+      ],
+      "intent": "implement",
+      "expect": [
+        "L3"
+      ],
+      "forbid": [
+        "L1"
+      ]
+    },
+    {
+      "name": "planning PDF work recalls the plan miss",
+      "change": "C-104",
+      "needs": [
+        "N-002"
+      ],
+      "files": [
+        "src/export/pdf_export.py"
+      ],
+      "intent": "plan",
+      "expect": [
+        "L4"
+      ],
+      "forbid": [
+        "L5"
+      ]
+    },
+    {
+      "name": "discount change recalls where the rules live",
+      "change": "C-105",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/billing/discount.py"
+      ],
+      "intent": "implement",
+      "expect": [
+        "L6"
+      ],
+      "forbid": [
+        "L5"
+      ]
+    },
+    {
+      "name": "invoice change reaches the co-changed tax pitfall",
+      "change": "C-106",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/billing/invoice.py"
+      ],
+      "query": "tax rounding cents",
+      "intent": "implement",
+      "expect": [
+        "L1"
+      ],
+      "forbid": [
+        "L5"
+      ]
+    },
+    {
+      "name": "paraphrase finds the rounding pitfall",
+      "change": "C-108",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/reports/summary.py"
+      ],
+      "query": "fractions of a penny lost when adding up VAT",
+      "intent": "implement",
+      "expect": [
+        "L1"
+      ],
+      "forbid": [
+        "L5"
+      ]
+    },
+    {
+      "name": "paraphrase finds the time-zone quirk",
+      "change": "C-109",
+      "needs": [
+        "N-002"
+      ],
+      "files": [
+        "src/reports/summary.py"
+      ],
+      "query": "spreadsheet dates move by a day depending on the machine",
+      "intent": "implement",
+      "expect": [
+        "L2"
+      ],
+      "forbid": [
+        "L5"
+      ]
+    },
+    {
+      "name": "query alone finds the rounding pitfall for new work",
+      "change": "C-110",
+      "needs": [
+        "N-005"
+      ],
+      "files": [
+        "src/reports/summary.py"
+      ],
+      "query": "fractions of a penny lost when adding up VAT",
+      "intent": "implement",
+      "expect": [
+        "L1"
+      ],
+      "forbid": [
+        "L5"
+      ],
+      "top": true
+    },
+    {
+      "name": "query alone finds the time-zone quirk for new work",
+      "change": "C-111",
+      "needs": [
+        "N-005"
+      ],
+      "files": [
+        "src/reports/summary.py"
+      ],
+      "query": "spreadsheet dates move by a day depending on the machine",
+      "intent": "implement",
+      "expect": [
+        "L2"
+      ],
+      "forbid": [
+        "L5"
+      ],
+      "top": true
+    },
+    {
+      "name": "retired fax need stays silent",
+      "change": "C-107",
+      "needs": [
+        "N-001"
+      ],
+      "files": [
+        "src/notify/fax.py"
+      ],
+      "query": "fax retries duplicate",
+      "intent": "implement",
+      "expect": [],
+      "forbid": [
+        "L5"
+      ]
+    }
+  ],
+  "forget": {
+    "about": "src/auth/session.py",
+    "probe": "session change recalls the datetime pitfall",
+    "forbid": [
+      "L3"
+    ]
+  }
+}

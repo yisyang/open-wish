@@ -6,6 +6,7 @@ import re
 from .factory import acceptance_errors
 from .model import (CHANGE_STATES, CURRENCY, MODES, RELATIONS, SEQUENCE_GATES, TASK_KINDS, TASK_STATES,
                     topological_order)
+from .memory import memory_errors
 from .presets import preset_errors
 from .repository import repository_snapshot
 from .storage import SCHEMA_VERSION, WishError, contained, repository_file
@@ -81,6 +82,7 @@ def validate(project):
     require(type(config.get("factory_closure", False)) is bool,
             "config: factory_closure must be true or false")
     errors.extend(preset_errors(project))
+    errors.extend(memory_errors(config))
     exceptions = config.get("code_exceptions")
     require(isinstance(exceptions, list), "config: code_exceptions must be an array")
     for exception in exceptions if isinstance(exceptions, list) else []:

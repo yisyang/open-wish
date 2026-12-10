@@ -10,11 +10,13 @@ from .budgets import check_budgets
 from .checks import run_check
 from .context import context_data
 from .integrations import HARNESSES, install_skills, installed_harnesses, require_current_cli
+from . import memory
 from .model import TASK_STATES, need_graph, ready_tasks, unplanned_changes
-from .repository import project_files
+from .repository import project_files, repository_snapshot
 from .scaffold import initialize, new_artifact
 from .sections import read_sections
-from .storage import SCHEMA_VERSION, WishError, load_project, project_config, project_root, read_json
+from .storage import (SCHEMA_VERSION, WishError, contained, load_project, project_config, project_root,
+                      read_json, repository_file)
 from .terminal import confirm_downgrade, select_harnesses
 from .trace import mentions, reference_warnings, trace_data
 from .validation import knowledge_warnings, validate
@@ -51,6 +53,16 @@ def parser():
     context.add_argument("--linked", action="store_true",
                          help="Complete content only for the selection's linked and related needs; "
                               "other current needs by title and outcome")
+    context.add_argument("--recall", nargs="?", const="", metavar="QUERY",
+                         help="Add non-binding memory from the project's provider, optionally for a query")
+    context.add_argument("--intent", choices=memory.INTENTS, default="adhoc", help="What the memory is for")
+    recall = commands.add_parser("recall", help="Show non-binding memory recalled for a selection")
+    recall.add_argument("selection", nargs="*", help="Need or change IDs")
+    recall.add_argument("--query", default="", help="Free text describing the task")
+    recall.add_argument("--intent", choices=memory.INTENTS, default="adhoc")
+    recall.add_argument("--file", action="append", default=[], dest="files", help="Path the task touches; repeatable")
+    recall.add_argument("--json", action="store_true")
+    add_memory_parser(commands)
     graph = commands.add_parser("graph", help="Derive reasoned need relationships; selections show incident links")
     graph.add_argument("selection", nargs="*", help="Need IDs; default all retained needs")
     graph.add_argument("--json", action="store_true")
@@ -98,6 +110,179 @@ def parser():
     clean.add_argument("--dry-run", action="store_true", help="Validate disposal and preview retained destinations")
     clean.add_argument("--json", action="store_true")
     return cli
+
+
+def add_memory_parser(commands):
+    parent = commands.add_parser("memory", help="Opt in to a memory provider, note lessons, give feedback, forget")
+    sub = parent.add_subparsers(dest="memory_command", required=True)
+    enable = sub.add_parser("enable", help="Opt this project in; the provider command is mapped per user")
+    enable.add_argument("--provider", default="owm")
+    enable.add_argument("--scope", choices=memory.SCOPES, default="local")
+    enable.add_argument("--budget", type=int, help="Recall token budget (default 4000)")
+    sub.add_parser("disable", help="Opt out; the provider keeps its data until you forget it")
+    note = sub.add_parser("note", help="Record an observation an outcome event cannot capture")
+    note.add_argument("--kind", choices=memory.KINDS, required=True)
+    note.add_argument("--about", action="append", default=[], metavar="PATH", help="Anchor path; repeatable")
+    note.add_argument("--need", action="append", default=[], dest="needs", help="Anchor need; repeatable")
+    note.add_argument("--change", help="The change it came from")
+    note.add_argument("text", help=f"At most {memory.MAX_TEXT} characters; no secrets")
+    feedback = sub.add_parser("feedback", help="Rate a recalled item")
+    feedback.add_argument("item")
+    feedback.add_argument("verdict", choices=memory.VERDICTS)
+    feedback.add_argument("--reason", default="")
+    forget = sub.add_parser("forget", help="Delete memory for good")
+    forget.add_argument("ids", nargs="*")
+    forget.add_argument("--about", metavar="PATH")
+    forget.add_argument("--change")
+    forget.add_argument("--all", action="store_true")
+    forget.add_argument("--yes", action="store_true", help="Confirm --all")
+    proposals = sub.add_parser("proposals", help="Lessons that recur across changes, ready to promote")
+    proposals.add_argument("--json", action="store_true")
+    resolve = sub.add_parser("resolve", help="Record a proposal's promotion or rejection")
+    resolve.add_argument("proposal")
+    outcome = resolve.add_mutually_exclusive_group(required=True)
+    outcome.add_argument("--promoted-to", metavar="PATH", help="The file that now holds the lesson")
+    outcome.add_argument("--rejected", action="store_true")
+    export = sub.add_parser("export", help="Export the provider's memory for this project")
+    export.add_argument("--out", type=Path)
+    status = sub.add_parser("status", help="Show the provider, its declarations and the outbox")
+    status.add_argument("--json", action="store_true")
+
+
+def memory_command(root, args):
+    config = project_config(root)
+    command = args.memory_command
+    if command == "enable":
+        settings = memory.enable(root, config, args.provider, args.scope, args.budget)
+        print(f"Memory on: provider {settings['provider']}, scope {settings['scope']}, project {settings['project']}.")
+        if memory.provider_command(settings["provider"]) is None:
+            print(f"Map '{settings['provider']}' to a command in $XDG_CONFIG_HOME/openwish/memory.json "
+                  f'({{"providers": {{"{settings["provider"]}": "owm"}}}}) or set OW_MEMORY_COMMAND.')
+        return 0
+    if command == "disable":
+        settings = memory.disable(root, config)
+        print("Memory off." + (f" The provider keeps project {settings['project']}'s data; enable again to "
+                               "reuse it, or forget it first with 'ow memory forget --all --yes'."
+                               if isinstance(settings, dict) else ""))
+        return 0
+    if "memory" not in config:
+        raise WishError("Memory is off for this project; opt in with 'ow memory enable'.")
+    provider = memory.Memory(root, config)
+    project = load_project(root)
+    if command in ("note", "feedback", "resolve"):
+        if command == "note":
+            text = args.text.strip()
+            if not text or len(text) > memory.MAX_TEXT:
+                raise WishError(f"A note needs 1 to {memory.MAX_TEXT} characters.")
+            if args.kind == "preference" and provider.settings.get("scope") == "team":
+                raise WishError("Preference notes stay in local scope.")
+            for relative in args.about:
+                if not contained(root, relative).exists():
+                    raise WishError(f"--about path does not exist: {relative}")
+            unknown = [n for n in args.needs if n not in project["needs"]]
+            if unknown or (args.change and args.change not in project["changes"]):
+                raise WishError("Unknown need or change: " + ", ".join(unknown + [args.change or ""]).strip(", "))
+            needs = sorted(set(args.needs) | set(project["changes"][args.change]["meta"]["needs"]
+                                                 if args.change else ()))
+            subject = {"needs": needs, **({"change": args.change} if args.change else {})}
+            data = {"kind": args.kind, "text": text, "about": sorted(set(args.about))}
+            event = ("observation", subject, data)
+        elif command == "feedback":
+            if not memory.ITEM_ID.fullmatch(args.item) or len(args.reason) > memory.MAX_TEXT:
+                raise WishError("Feedback needs a recalled item ID and a reason of at most 1000 characters.")
+            event = ("feedback", {}, {"item": args.item, "verdict": args.verdict, "reason": args.reason})
+        else:
+            destination = args.promoted_to
+            if destination is not None:
+                repository_file(root, destination)
+            event = ("resolution", {}, {"proposal": args.proposal,
+                                        "outcome": "rejected" if args.rejected else "promoted",
+                                        **({"destination": destination} if destination else {})})
+        provider.sync(project)
+        provider.queue(*event)
+        delivered = provider.flush()
+        print(f"Recorded {command}" + ("." if delivered else "; queued until the provider is reachable."))
+        return 0
+    try:
+        if command == "forget":
+            if not (args.ids or args.about or args.change or args.all):
+                raise WishError("Name item IDs, --about PATH, --change C or --all.")
+            if args.all and not args.yes:
+                raise WishError("--all erases this project's memory for good; confirm with --yes.")
+            if not provider.flush():
+                raise WishError("Queued events could not be delivered, so forgetting would miss them; retry.")
+            request = {"all": True} if args.all else {k: v for k, v in (("ids", args.ids), ("about", args.about),
+                                                                        ("change", args.change)) if v}
+            result = provider.call("forget", request)
+            forgotten = result.get("forgotten") or []
+            print(f"Forgot {len(forgotten)} items; erasure {result.get('erasure', 'unknown')}.")
+        elif command == "proposals":
+            result = provider.call("proposals", {})
+            rows = result.get("proposals") or []
+            if args.json:
+                print(json.dumps(rows, indent=2, ensure_ascii=False))
+            for row in rows if not args.json else []:
+                print(f"{row.get('id')} → {row.get('home')} (confidence {row.get('confidence')}; "
+                      f"evidence {', '.join(map(str, row.get('evidence', [])))})\n  {row.get('statement')}")
+            if not rows and not args.json:
+                print("No lesson proposals.")
+        elif command == "export":
+            result = provider.call("export", {})
+            text = json.dumps(result, indent=2, ensure_ascii=False)
+            if args.out:
+                args.out.write_text(text + "\n", encoding="utf-8")
+                print(f"Exported to {args.out}")
+            else:
+                print(text)
+        else:
+            info = provider.handshake()
+            status = provider.call("status", {})
+            data = {"provider": provider.settings["provider"], "command": provider.command,
+                    "scope": provider.settings.get("scope", "local"), "handshake": info, "status": status,
+                    "outbox": len(provider.pending())}
+            if args.json:
+                print(json.dumps(data, indent=2, ensure_ascii=False))
+            else:
+                print(f"Provider {info.get('provider')} {info.get('version')} (contract {info.get('contract')}); "
+                      f"model calls: {'yes' if info.get('model_calls') else 'no'}; "
+                      f"data leaves this machine: {'yes' if info.get('data_leaves_machine') else 'no'}")
+                items = status.get("items") or {}
+                print("Items: " + ", ".join(f"{v} {k}" for k, v in items.items()) if items else "Items: none")
+                print(f"Erasure: {status.get('erasure', 'unknown')}; outbox: {data['outbox']} events waiting")
+    except memory.Unavailable as error:
+        raise WishError(f"Memory provider: {error}") from error
+    return 0
+
+
+def recall_memory(project, args, retrieve, files=()):
+    """Recalled memory for context, or None with a warning; never fails the command."""
+    if "memory" not in project["config"]:
+        print("ow: memory: off for this project; opt in with 'ow memory enable'", file=sys.stderr)
+        return None
+    provider = memory.Memory(project["root"], project["config"])
+    query = args.recall if args.command == "context" else args.query
+    try:
+        return provider.recall(project, retrieve, selection=args.selection, intent=args.intent, query=query or "",
+                               files=files, snapshot=repository_snapshot(project["root"]))
+    except memory.Unavailable as error:
+        provider.warn(f"{error}; showing context without memory")
+        return None
+
+
+def record_memory(root, args, result):
+    """Queue this command's events and deliver them; memory never fails an OW command."""
+    try:
+        config = project_config(root)
+    except WishError:
+        return
+    if "memory" not in config:
+        return
+    provider = memory.Memory(root, config)
+    try:
+        provider.record(load_project(root), args.command, args, result)
+        provider.flush()
+    except Exception as error:  # noqa: BLE001 - memory is optional and must never break the command
+        provider.warn(f"events not recorded: {error}")
 
 
 def checked_project(root, *, code=False):
@@ -190,9 +375,12 @@ def run(args):
     if args.command == "skills":
         print_installation(install_skills(root, args.harness, confirm_downgrade=confirm_downgrade))
         return 0
+    if args.command == "memory":
+        return memory_command(root, args)
     if args.command == "new":
         print(new_artifact(root, args.kind, args.id, args.title, needs=args.needs,
                            fast_forward=args.fast_forward, after=args.after))
+        record_memory(root, args, None)
         return 0
     if args.command == "section":
         print(read_sections(root, args.targets))
@@ -200,6 +388,7 @@ def run(args):
     if args.command == "run-check":
         code, text = run_check(root, args.name, args.evidence, args.argv, args.attempts)
         print(text)
+        record_memory(root, args, (code, text))
         return code
     if args.command == "check":
         project = load_project(root)
@@ -238,6 +427,15 @@ def run(args):
                     print(f"{label.replace('_', ' ').capitalize()}: {', '.join(keys)}")
             for warning in data["repository_warnings"]:
                 print("WARN " + warning)
+        if "memory" in project["config"]:
+            provider = memory.Memory(root, project["config"])
+            try:
+                count = len(provider.call("proposals", {}).get("proposals") or [])
+                if count:
+                    print(f"Memory: {count} lesson proposals pending (ow memory proposals)", file=sys.stderr
+                          if args.json else sys.stdout)
+            except memory.Unavailable as error:
+                provider.warn(f"{error}; proposals omitted")
     elif args.command == "graph":
         graph = need_graph(project, args.selection)
         if args.json:
@@ -250,6 +448,9 @@ def run(args):
             print("Recorded intent links guide investigation; all current needs remain binding.")
     elif args.command == "context":
         data = context_data(project, args.selection, linked=args.linked)
+        recalled = recall_memory(project, args, data["retrieve"]) if args.recall is not None else None
+        if recalled is not None:
+            data["memory"] = recalled
         if args.json:
             print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
@@ -263,7 +464,19 @@ def run(args):
             if presets:
                 print("\n# Presets (read each; it replaces the OW defaults it names)\n" + "\n".join(
                     f"{row['name']}: {row['path']} replaces {', '.join(row['overrides'])}" for row in presets))
+            recalled = data.pop("memory", None)
+            if recalled is not None:
+                print("\n" + memory.render(recalled))
             print("\n# Retrieval manifest and estimated size\n" + json.dumps(data, indent=2, ensure_ascii=False))
+    elif args.command == "recall":
+        retrieve = context_data(project, args.selection)["retrieve"]
+        recalled = recall_memory(project, args, retrieve, files=args.files)
+        if recalled is None:
+            return 3
+        if args.json:
+            print(json.dumps({**recalled, "retrieve": retrieve}, indent=2, ensure_ascii=False))
+        else:
+            print(memory.render(recalled))
     elif args.command == "ready":
         ready, waiting = ready_tasks(project, args.selection)
         unplanned = unplanned_changes(project, args.selection)
@@ -277,6 +490,7 @@ def run(args):
     elif args.command == "task":
         set_task(project, args.task, args.status, args.evidence)
         print(f"{args.task}: {args.status}")
+        record_memory(root, args, None)
     elif args.command == "trace":
         data = trace_data(project, project_files(root), args.selection)
         if args.json:
@@ -295,11 +509,13 @@ def run(args):
     elif args.command == "mode":
         set_mode(project, args.change, args.mode)
         print(f"Mode {args.mode}: {args.change}")
+        record_memory(root, args, None)
     elif args.command == "record-review":
         record = record_review(project, args.change, args.summary, args.checks, args.affected, args.verdict,
                                handoff=handoff_input(args.handoff))
         print(f"Recorded {args.verdict} review for {args.change}. Affected: {', '.join(record['affected'])}; "
               f"assessed unaffected: {', '.join(record['unaffected']) or 'none'}")
+        record_memory(root, args, record)
     elif args.command == "factory-handoff":
         print(json.dumps(factory_handoff(project, args.change), indent=2, ensure_ascii=False))
     elif args.command == "close":
@@ -307,6 +523,7 @@ def run(args):
         for warning in close_changes(project, args.changes, args.by, decision=decision):
             print("WARN " + warning)
         print("Closed " + ", ".join(args.changes) + "; current needs remain binding.")
+        record_memory(root, args, None)
     elif args.command == "clean":
         report = clean_changes(project, args.changes, dry_run=args.dry_run)
         if args.json or args.dry_run:
@@ -317,6 +534,8 @@ def run(args):
             for key, removed in report["successors"].items():
                 print(f"{key}: no longer waits for {', '.join(removed)}")
             print("Disposed " + ", ".join(report["changes"]) + "; needs, code, and tests retained.")
+        if not args.dry_run:
+            record_memory(root, args, report)
     return 0
 
 

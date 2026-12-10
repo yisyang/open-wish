@@ -80,10 +80,16 @@ def review_inputs(project, key, *, snapshot=None, handoff=()):
         "tasks": digest(change_tasks(project, key)),
         "handoff": digest(handoff),
         "destinations": handoff_content(project, handoff),
-        "config": digest(project["config"]),
+        "config": config_digest(project["config"]),
         "policy": digest(policy.read_text(encoding="utf-8") if policy.exists() else ""),
         "source": source_inputs(project, snapshot),
     }
+
+
+def config_digest(config, version=None):
+    """Memory settings never bind, so opting in or out leaves reviews fresh."""
+    config = {k: v for k, v in config.items() if k != "memory"}
+    return digest({**config, "version": version} if version is not None else config)
 
 
 def stale_reasons(recorded, current, *, root=None, legacy_components=None):
@@ -236,9 +242,10 @@ def validate_review(project, key, *, fresh=True, snapshot=None):
     # while neither those nor the checkouts change.
     recorded = review.get("inputs")
     current = review_inputs(project, key, snapshot=snapshot, handoff=review["handoff"])
-    # The schema-7 addition affects closure only, so a version-only migration keeps schema-6 reviews fresh.
-    prior_config = digest({**project["config"], "version": 6})
-    if isinstance(recorded, dict) and recorded.get("config") == prior_config:
+    # Schemas 7 and 8 added only closure and memory settings, so a version-only migration keeps
+    # schema-6 and schema-7 reviews fresh.
+    prior = {config_digest(project["config"], version) for version in (6, 7)}
+    if isinstance(recorded, dict) and recorded.get("config") in prior:
         recorded = {**recorded, "config": current["config"]}
     reasons = stale_reasons(recorded, current,
                             root=project["root"], legacy_components=digest(snapshot["components"]))

@@ -2,6 +2,35 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## v1.0.0rc10
+
+Projects can learn from use through an optional, separate memory provider.
+
+### Added
+
+- Artifact schema 8: an optional `memory` opt-in in `config.json`; `ow init`
+  migrates schema 7 projects with a version bump, and existing reviews stay fresh.
+- `ow memory enable | disable | note | feedback | forget | proposals | resolve |
+  export | status`. Provider names map to commands per user, never from the
+  repository.
+- OW queues outcome events (need snapshots, status changes, completed tasks, check
+  results, reviews with attempt counts, closure, disposal) outside the repository and
+  delivers them after each command; failures only warn.
+- `ow context --recall [QUERY] --intent I` and `ow recall` add validated, budgeted
+  memory after the needs, labeled not binding; hints may reorder the retrieval
+  manifest but never remove from it. `ow status` counts pending lesson proposals.
+- `ow-core` gains a Memory section; `ow-review` and `ow-coordinate` note plan misses,
+  pitfalls and round lessons when memory is on.
+- `docs/memory-contract.md` documents the `ow-memory/1` wire format.
+- `evals/memory/run.py` compares memory off, a real provider and a poisoned one on a
+  scripted history, and fails on any breach of the needs-first floor.
+
+### Changed
+
+- The shipped-guidance word ceiling rises from 12,800 to 13,100 for the memory rule
+  and commands: memory is opt-in, and its precedence rule must reach every agent of a
+  project that turns it on.
+
 ## v1.0.0rc9
 
 From the game project's round 60 (12 changes, 124 sessions, over 22 hours): nine

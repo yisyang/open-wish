@@ -71,7 +71,8 @@ integration and a record, never authority.
    guidance or tooling, preferably removing a step, and name the measure it should
    move; the next round keeps it only if that moved and no defect escaped. No lesson
    weakens the quality bar, reviews, needed checks or these measures; a project
-   policy may reserve lessons for the human.
+   policy may reserve lessons for the human. With memory on, note it
+   as a `round-lesson`.
 7. **Report and close out.** Report each change as in `ow-review` step 7, choices
    made on the human's behalf first, then the round's lessons. Closed changes wait
    for the human's response (Dispose closed changes in `ow-consolidate`). Once integrated work is published,

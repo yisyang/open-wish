@@ -155,11 +155,17 @@ class MigrationTests(ProjectCase):
         self.assertIn("run 'ow init' to migrate", self.cli("check", success=False).stderr)
 
     def test_schema_6_upgrade_preserves_the_existing_passing_review(self):
+        self.upgrade_preserves_review(6)
+
+    def test_schema_7_upgrade_preserves_the_existing_passing_review(self):
+        self.upgrade_preserves_review(7)
+
+    def upgrade_preserves_review(self, version):
         self.fixture()
         self.finish_tasks()
         review = self.review()
         config = self.root / "openwish/config.json"
-        old_config = {**read_json(config), "version": 6}
+        old_config = {**read_json(config), "version": version}
         write_json(config, old_config)
         path = self.root / "openwish/changes/C-001/review.json"
         review["inputs"]["config"] = digest(old_config)

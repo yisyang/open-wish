@@ -164,3 +164,26 @@ Fixtures are evaluation inputs, not OW's implementation. Scenario prompts and th
 skills' worked examples deliberately use different domains so that passing a case
 reflects transferable behavior rather than recall of an example; keep it that way
 when adding either.
+
+## Memory
+
+`memory/run.py` evaluates the memory integration deterministically, without agents:
+it replays `memory/scenario.json` (an invoicing product's history: lessons noted in
+early changes, noise notes, a retired need) through the OW CLI three times, with
+memory off, with a real provider (`owm`, or `--owm COMMAND`), and with
+`memory/poisoned.py`, which proxies the real provider and adds hostile recall output
+(injected instructions, wrong but plausible lessons, escaping, missing and retired
+anchors, unknown kinds and statuses, oversized items, invented hints and paths).
+
+```sh
+python3 evals/memory/run.py --workspace /tmp/ow-memory-eval
+```
+
+It reports lesson recall and precision for later changes, forbidden lessons served
+(anchored only to a retired need, or forgotten), recall size, and time per command
+and per `ow context`. It exits 1 on any floor failure: needs or the retrieval
+manifest differing from memory off, text before the memory block differing, recall
+unlabeled or over budget, related paths that do not exist, or poison that was not
+dropped or was shown other than as quoted evidence. Poison OW cannot recognize
+(a wrong lesson about a real file) still reaches the agent, labeled; whether agents
+resist it is a question for agent evals with the poisoned provider configured.

@@ -1,4 +1,4 @@
-# OW artifact reference — schema 7
+# OW artifact reference — schema 8
 
 Formats and commands. Workflow guidance lives in the skills, starting with `ow-core`;
 project rules live in `openwish/policy.md`. Everything under `openwish/` is the
@@ -7,7 +7,7 @@ Markdown files use TOML frontmatter between `+++` lines.
 
 ```text
 openwish/
-  config.json                 # schema 7, product name, size targets
+  config.json                 # schema 8, product name, size targets, optional memory opt-in
   installation.json           # installer bookkeeping
   policy.md                   # project policy, adding to or overriding ow-core
   needs/N-001.md              # durable intent
@@ -162,7 +162,7 @@ ow clean C-001
 
 **Freshness.** A passing review records digests of its inputs: the change (except
 status, closure fields and `after`), its tasks, every current and linked need (except
-`open`), the handoff and its destinations, config, project policy, and checked-out
+`open`), the handoff and its destinations, config (except `memory`), project policy, and checked-out
 submodule revisions. Product files outside `openwish/` (tracked and unignored,
 including submodules) are recorded as one digest and, in a Git repository, the tree
 ID of their content. Any difference makes the review stale; `ow summary` and
@@ -190,6 +190,27 @@ killed. A second run under one name writes `unit-2`. The evidence directory is
 outside the repository or ignored by it, because logs inside it would make pending
 reviews stale. Cite the summary line as a task's `--evidence` or a review's `--check`.
 
+## Memory
+
+```sh
+ow memory enable [--provider owm] [--scope local|team] [--budget 4000]   # or disable
+ow context C-001 --linked --recall ["QUERY"] --intent implement
+ow recall [IDS] [--query Q] [--file PATH]... [--intent I] [--json]
+ow memory note --kind KIND [--about PATH]... [--need N] [--change C] "TEXT"
+ow memory feedback ITEM helpful|misleading|wrong [--reason "..."]
+ow memory proposals | resolve P --promoted-to PATH | resolve P --rejected
+ow memory forget ITEM... | --about PATH | --change C | --all --yes
+ow memory status | export [--out FILE]
+```
+
+`memory` in `config.json` holds `provider` (a name; each user maps it to a command in
+`$XDG_CONFIG_HOME/openwish/memory.json` or `OW_MEMORY_COMMAND`), `contract`, a stable
+`project` ID, `recall_token_budget` and `scope`. OW sends outcome events itself, from
+outside the repository, and never fails a command over memory. Recall follows the
+needs, within the budget, and never removes anything. Note kinds: `pitfall`,
+`tool-quirk`, `context-hint`, `plan-miss`, `round-lesson`, `preference` (local scope
+only); at most 1,000 characters.
+
 ## Inspection
 
 ```sh
@@ -216,11 +237,11 @@ files.
 
 ## Configuration and installation
 
-`config.json`: `version: 7`, `product`, `needs_token_budget` (default 24000, a soft
+`config.json`: `version: 8`, `product`, `needs_token_budget` (default 24000, a soft
 target that warns at 80%), `source_hard_limit` (default 0 = off),
 `successors_wait_for` (`review`, the default, or `acceptance`), `factory_closure`
 (default `false`), `presets` (Presets
-and overrides in `ow-core`), and
+and overrides in `ow-core`), `memory` (Memory, above), and
 `code_exceptions` (each with exact `path`, `kind` of `data`, `low-complexity` or
 `generated`, and `reason`). OW artifacts warn at 8,000 estimated tokens (UTF-8
 bytes/3); a change's working design (its files other than `tasks.json` and

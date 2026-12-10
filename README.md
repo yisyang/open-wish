@@ -21,7 +21,7 @@ last one.
 
 OW takes inspiration from [Spec Kit](https://github.com/github/spec-kit) and
 [OpenSpec](https://github.com/Fission-AI/OpenSpec). OpenWish uses
-**artifact schema 7**.
+**artifact schema 8**.
 
 ## Get started
 
@@ -150,6 +150,8 @@ ow clean C-001 --dry-run && ow clean C-001
 ow status --json                     # needs, changes, review state, retention groups
 ow graph --json                      # recorded need relations
 ow check --json                      # structure, references, size targets
+ow memory enable                     # opt in to a memory provider (off by default)
+ow context C-001 --linked --recall   # add non-binding recalled lessons after the needs
 ```
 
 Review freshness covers the change, tasks, all current needs, config, project policy, the
@@ -157,6 +159,12 @@ handoff and every product file, including submodules. Any edit makes a pending r
 stale, and `ow summary` names what changed. Linked needs are always recorded as
 affected; `--affected` adds others; every remaining current need is recorded as
 assessed and unaffected. See the [artifact reference](src/openwish/assets/skills/ow-core/artifacts.md).
+
+Projects can opt in to a separate memory provider, such as
+owm (ow-memory-manager), that learns from OW's
+outcome events and recalls lessons for later work. Recalled memory is labeled, budgeted
+and never binding, and nothing about it enters the repository beyond the opt-in. See
+the [memory contract](docs/memory-contract.md).
 
 For an externally governed software factory that sets `factory_closure` to
 `true` in `openwish/config.json`, `ow factory-handoff` exports a
@@ -181,7 +189,7 @@ ow init
 Upgrades older integration files, keeps equal versions and local edits, and asks
 before downgrades. Everything under `openwish/` is the project's: OW's own policy and
 artifact reference ship in the `ow-core` skill and upgrade with it, while project
-policy, needs and work are preserved. Projects use artifact schema 7; `ow init`
+policy, needs and work are preserved. Projects use artifact schema 8; `ow init`
 migrates schemas 4 through 6 after a whole-project preflight — for schema 4, moving
 OW-shipped text out of `openwish/` and reporting any edited text it keeps. Other
 schemas are rejected before any write.

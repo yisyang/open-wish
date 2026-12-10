@@ -177,6 +177,27 @@ contributors; architecture is in [design.md](design.md).
   large doc is read by section.
 - Status exposes cleanup candidates, pending acceptance, blocked work and retired needs.
 
+## Learning from use
+
+- A project may opt in to a memory provider so it gets better the more it is used:
+  remembering outcomes and lessons across changes, reinforcing what led to accepted
+  results, forgetting what went stale, and recalling the right context for a task.
+  Memory is off by default; with it off or failing, OW behaves exactly as without it.
+- Memory is never binding. Current needs, project policy, OW's rules, code and tests
+  outrank it; recall adds a separately budgeted, labeled section and never removes or
+  shortens the needs or the retrieval manifest.
+- The repository holds only the opt-in. A provider is named, never a command, so
+  cloning a repository never runs code; each user maps names to commands. Event
+  queues and provider stores live outside the repository.
+- OW reports outcomes itself, from its commands; agents add only short notes outcome
+  events cannot show, and rate what they were served. Recurring lessons become
+  proposals that a human (or a coordinator, where policy allows) promotes into a
+  durable home, after which memory keeps only a pointer.
+- People can see what a provider declares (model calls, data leaving the machine),
+  export a project's memory, and forget items, paths, changes or everything for good.
+- OW stays dependency-free and model-free; a provider is a separate program that
+  conforms to the [memory contract](memory-contract.md).
+
 ## Adoption, distribution and evaluation
 
 - Python 3.11+, no third-party runtime dependencies, no model API calls.
