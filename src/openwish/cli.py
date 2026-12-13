@@ -220,9 +220,13 @@ def memory_command(root, args):
                                         "outcome": "rejected" if args.rejected else "promoted",
                                         **({"destination": destination} if destination else {})})
         provider.sync(project)
-        provider.queue(*event)
+        queued = provider.queue(*event)
         delivered = provider.flush()
-        print(f"Recorded {command}" + ("." if delivered else "; queued until the provider is reachable."))
+        if queued["id"] in provider.refused:
+            raise WishError(f"The provider refused the {command}: {provider.refused[queued['id']][:200]}")
+        item = provider.items.get(queued["id"])
+        print(f"Recorded {command}" + (f" {item}" if item else "")
+              + ("." if delivered else "; queued until the provider is reachable."))
         return 0
     try:
         if command == "forget":

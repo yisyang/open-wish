@@ -1,7 +1,8 @@
 """A scriptable ow-memory/1 provider for tests.
 
 FAKE_MEMORY_DIR holds calls.jsonl (every call, appended) and an optional script.json:
-{"<operation>": {"exit": 0, "response": {...}, "raw": "text instead of JSON", "sleep": 0}}.
+{"<operation>": {"exit": 0, "response": {...}, "raw": "text instead of JSON", "sleep": 0}};
+ingest also takes {"reject": "<error>"} to refuse every event it receives.
 """
 
 import json
@@ -21,14 +22,19 @@ time.sleep(step.get("sleep", 0))
 defaults = {
     "handshake": {"contract": 1, "provider": "fake", "version": "0", "capabilities": [], "model_calls": False,
                   "data_leaves_machine": False},
-    "ingest": {"accepted": len(request.get("events", [])), "duplicates": 0, "rejected": []},
+    "ingest": {"accepted": len(request.get("events", [])), "duplicates": 0, "rejected": [],
+               "items": {e["id"]: "m-" + e["id"][:8] for e in request.get("events", [])
+                         if e.get("type") == "observation"}},
     "recall": {"items": [], "retrieve_hints": [], "related_paths": [], "provider": {"name": "fake"}},
     "proposals": {"proposals": []},
     "forget": {"forgotten": request.get("ids", []), "erasure": "done"},
     "status": {"items": {"active": 0}, "erasure": "done"},
     "export": {"format": "fake/1", "events": []},
 }
-if "raw" in step:
+if operation == "ingest" and "reject" in step:
+    print(json.dumps({"accepted": 0, "duplicates": 0,
+                      "rejected": [{"id": e["id"], "error": step["reject"]} for e in request.get("events", [])]}))
+elif "raw" in step:
     print(step["raw"])
 else:
     print(json.dumps(step.get("response", defaults.get(operation, {}))))

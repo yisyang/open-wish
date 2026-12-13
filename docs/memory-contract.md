@@ -97,6 +97,11 @@ for a server.
 bool, data_leaves_machine: bool}`. OW refuses a provider with a different major
 contract version. Each side ignores fields it does not know.
 
+`ingest` returns `{accepted, duplicates, rejected[{id, error}]}` and may add
+`items: {event ID: item ID}` for the observations that became items. `ow memory note`
+prints that ID, so the note can be referred to (`--refers`, `feedback`) without
+searching recall for it. An event in `rejected` fails the command that recorded it.
+
 ## Events (OW → provider)
 
 OW emits events from deterministic command points, never from agent discretion. Each

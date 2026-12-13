@@ -2,6 +2,20 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+### Added
+
+- `ow memory note` prints the new item's ID when the provider's `ingest` reply names
+  it (optional `items` field in the memory contract), so a round lesson's outcome can
+  refer to it at once. Recall ranks a fresh lesson low, and searching for its ID
+  had led to duplicate lessons.
+
+### Fixed
+
+- `ow memory note`, `feedback` and `resolve` fail with the provider's reason when it
+  rejects the event, instead of printing "Recorded".
+
 ## v1.0.0rc13
 
 Memory finds the lessons a change needs by meaning, and coordinated rounds can

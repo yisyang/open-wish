@@ -459,14 +459,16 @@ class CommandTests(MemoryCase):
     def test_note_feedback_and_resolve_queue_events(self):
         self.fixture()
         self.enable()
-        self.cli("memory", "note", "--kind", "pitfall", "--about", "app.py", "--change", "C-001",
-                 "Export drops the header row.")
+        noted = self.cli("memory", "note", "--kind", "pitfall", "--about", "app.py", "--change", "C-001",
+                         "Export drops the header row.")
         self.cli("memory", "feedback", "m-1", "wrong", "--reason", "N-001 says otherwise")
         self.cli("memory", "resolve", "p-1", "--promoted-to", "app.py")
         by_type = {e["type"]: e for e in self.events()}
         self.assertEqual(by_type["observation"]["data"],
                          {"kind": "pitfall", "text": "Export drops the header row.", "about": ["app.py"]})
         self.assertEqual(by_type["observation"]["subject"], {"needs": ["N-001"], "change": "C-001"})
+        # The provider names the new item, so a later --refers or feedback can use it.
+        self.assertEqual(noted.stdout.strip(), f"Recorded note m-{by_type['observation']['id'][:8]}.")
         self.assertEqual(by_type["feedback"]["data"], {"item": "m-1", "verdict": "wrong",
                                                        "reason": "N-001 says otherwise"})
         self.assertEqual(by_type["resolution"]["data"], {"proposal": "p-1", "outcome": "promoted",
@@ -475,6 +477,15 @@ class CommandTests(MemoryCase):
                  "Review time did not drop.")
         self.assertEqual(self.events()[-1]["data"], {"kind": "round-lesson", "text": "Review time did not drop.",
                                                     "about": [], "refers": "m-7", "outcome": "reverted"})
+        # A note the provider refuses, such as an outcome for an unknown lesson, fails loudly.
+        self.script(ingest={"reject": "round-lesson refers to unknown item m-9"})
+        refused = self.cli("memory", "note", "--kind", "round-lesson", "--refers", "m-9", "--outcome", "kept",
+                           "Kept.", success=False)
+        self.assertIn("refused the note: round-lesson refers to unknown item m-9", refused.stderr)
+        # A provider that names no item still records the note.
+        self.script(ingest={"response": {"accepted": 1, "duplicates": 0, "rejected": []}})
+        self.assertEqual(self.cli("memory", "note", "--kind", "tool-quirk", "y happens").stdout.strip(),
+                         "Recorded note.")
 
     def test_note_validation(self):
         self.fixture()

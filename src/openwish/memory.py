@@ -190,6 +190,8 @@ class Memory:
         self.stderr = stderr or sys.stderr
         self.warned = set()
         self.info = None
+        self.items = {}   # event ID -> item ID, from providers whose ingest reply names them
+        self.refused = {}  # event ID -> the provider's reason, for events it rejected
         if self.settings:
             self.project = self.settings["project"]
             self.command = provider_command(self.settings["provider"], self.root)
@@ -330,7 +332,13 @@ class Memory:
             except Unavailable as error:
                 self.warn(f"{error}; {len(files) - start} events wait in the outbox")
                 return False
+            items = response.get("items")
+            if isinstance(items, dict):
+                self.items.update({k: v for k, v in items.items()
+                                   if isinstance(k, str) and isinstance(v, str) and ITEM_ID.fullmatch(v)})
             rejected = response.get("rejected") or []
+            self.refused.update({r["id"]: str(r.get("error", "rejected")) for r in rejected
+                                 if isinstance(r, dict) and isinstance(r.get("id"), str)})
             if rejected:
                 self.warn(f"provider rejected {len(rejected)} events: "
                           + "; ".join(str(r.get("error", r))[:120] for r in rejected[:3] if isinstance(r, dict)))
