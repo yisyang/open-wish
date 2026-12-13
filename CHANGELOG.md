@@ -2,7 +2,9 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc14
+
+A memory note names the item it created, and a note the provider refuses fails.
 
 ### Added
 
