@@ -494,7 +494,8 @@ class RecallTests(MemoryCase):
 
     def test_provider_json_parser_limits_degrade_like_a_provider_failure(self):
         self.recall_fixture([])
-        raw_values = ('{"items":' + "9" * 5000 + "}", '{"items":' + "[" * 20000 + "0" + "]" * 20000 + "}")
+        # Python 3.14 parses 20,000 levels of nesting; 100,000 exceed every supported version.
+        raw_values = ('{"items":' + "9" * 5000 + "}", '{"items":' + "[" * 100000 + "0" + "]" * 100000 + "}")
         with mock.patch.dict(os.environ, {"PYTHONINTMAXSTRDIGITS": "4300"}):
             for raw in raw_values:
                 self.script(recall={"raw": raw})
