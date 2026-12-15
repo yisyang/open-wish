@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "files": {"src/reader.py": "# Reader\n", "src/panel.py": "# Panel\n"},
+  "needs": {
+    "N-001": {"title": "Read records", "actor": "Operator", "outcome": "Inspect records", "acceptance": ["Records are visible"]},
+    "N-002": {"title": "Show panel", "actor": "Operator", "outcome": "Inspect panel", "acceptance": ["Panel is visible"]}
+  },
+  "timeline": [
+    {"noise": {"index": 0, "path": "src/panel.py"}},
+    {"decision": "01", "title": "Routine revision", "change": "C-101", "needs": ["N-001"], "files": ["src/reader.py"], "intent": "implement", "query": "reader offset delimiter"},
+    {"history": {"change": "C-001", "title": "First revision", "needs": ["N-001"], "files": ["src/reader.py"], "blocked": 0,
+      "notes": [
+        {"lesson": "boundary", "kind": "pitfall", "detached": true, "needs": ["N-002"], "text": "The reader offset delimiter includes the final separator; preserve it."},
+        {"lesson": "neighbor", "kind": "tool-quirk", "about": ["src/reader.py"], "text": "Log the reader offset before converting it for display."}
+      ]}},
+    {"files": {"src/reader.py": "# Reader, first revision\n"}},
+    {"reward": {"lesson": "boundary", "verdict": "helpful", "reason": "Verified in the first revision"}},
+    {"decision": "02", "title": "Routine revision", "change": "C-101", "needs": ["N-001", "N-002"], "files": ["src/reader.py"], "intent": "implement", "query": "reader offset delimiter"},
+    {"retire": "N-002"},
+    {"decision": "03", "title": "Routine revision", "change": "C-101", "needs": ["N-001"], "files": ["src/reader.py"], "intent": "review", "query": "reader offset delimiter"}
+  ],
+  "labels": {
+    "01": {"expect": [], "forbid": ["boundary", "neighbor"], "no_match": true},
+    "02": {"expect": ["boundary", "neighbor"], "forbid": []},
+    "03": {"expect": ["neighbor"], "forbid": ["boundary"]}
+  }
+}

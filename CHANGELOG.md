@@ -2,6 +2,14 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+- Added `ow recall --pack worker` for compact, whole-item memory blocks. Text recall
+  budgets the rendered block and records emitted items and size in `recall.served`.
+- Focused single-change recall on the open tasks that match explicit files.
+- Serialized shared-outbox delivery on POSIX and retained batches for retry when
+  providers return incomplete acknowledgements.
+
 ## v1.0.0rc14
 
 A memory note names the item it created, and a note the provider refuses fails.

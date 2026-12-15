@@ -62,7 +62,9 @@ def parser():
     recall.add_argument("--query", default="", help="Free text describing the task")
     recall.add_argument("--intent", choices=memory.INTENTS, default="adhoc")
     recall.add_argument("--file", action="append", default=[], dest="files", help="Path the task touches; repeatable")
-    recall.add_argument("--json", action="store_true")
+    recall_output = recall.add_mutually_exclusive_group()
+    recall_output.add_argument("--json", action="store_true")
+    recall_output.add_argument("--pack", choices=("worker",), help="Emit a compact, whole-item worker block")
     add_memory_parser(commands)
     graph = commands.add_parser("graph", help="Derive reasoned need relationships; selections show incident links")
     graph.add_argument("selection", nargs="*", help="Need IDs; default all retained needs")
@@ -220,8 +222,7 @@ def memory_command(root, args):
                                         "outcome": "rejected" if args.rejected else "promoted",
                                         **({"destination": destination} if destination else {})})
         provider.sync(project)
-        queued = provider.queue(*event)
-        delivered = provider.flush()
+        queued, delivered = provider.submit(*event)
         if queued["id"] in provider.refused:
             raise WishError(f"The provider refused the {command}: {provider.refused[queued['id']][:200]}")
         item = provider.items.get(queued["id"])
@@ -234,11 +235,9 @@ def memory_command(root, args):
                 raise WishError("Name item IDs, --about PATH, --change C or --all.")
             if args.all and not args.yes:
                 raise WishError("--all erases this project's memory for good; confirm with --yes.")
-            if not provider.flush():
-                raise WishError("Queued events could not be delivered, so forgetting would miss them; retry.")
             request = {"all": True} if args.all else {k: v for k, v in (("ids", args.ids), ("about", args.about),
-                                                                        ("change", args.change)) if v}
-            result = provider.call("forget", request)
+                                                                         ("change", args.change)) if v}
+            result = provider.forget(request)
             forgotten = result.get("forgotten") or []
             print(f"Forgot {len(forgotten)} items; erasure {result.get('erasure', 'unknown')}.")
         elif command == "proposals":
@@ -311,10 +310,11 @@ def recall_memory(project, args, retrieve, files=()):
         return None
     provider = memory.Memory(project["root"], project["config"])
     query = args.recall if args.command == "context" else args.query
+    surface = getattr(args, "pack", None) or f"{args.command}-{'json' if args.json else 'text'}"
     try:
         return provider.recall(project, retrieve, selection=args.selection, intent=args.intent, query=query or "",
-                               files=files, snapshot=repository_snapshot(project["root"]))
-    except memory.Unavailable as error:
+                               files=files, snapshot=repository_snapshot(project["root"]), surface=surface)
+    except (memory.Unavailable, OSError, UnicodeError) as error:
         provider.warn(f"{error}; showing context without memory")
         return None
 
@@ -511,9 +511,9 @@ def run(args):
         recalled = recall_memory(project, args, data["retrieve"]) if args.recall is not None else None
         if args.recall is None and memory.settings(project["config"]):
             note_checkout(project)
-        if recalled is not None:
-            data["memory"] = recalled
         if args.json:
+            if recalled is not None:
+                data["memory"] = recalled.data
             print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
             print(data.pop("needs"))
@@ -526,9 +526,8 @@ def run(args):
             if presets:
                 print("\n# Presets (read each; it replaces the OW defaults it names)\n" + "\n".join(
                     f"{row['name']}: {row['path']} replaces {', '.join(row['overrides'])}" for row in presets))
-            recalled = data.pop("memory", None)
-            if recalled is not None:
-                print("\n" + memory.render(recalled))
+            if recalled is not None and recalled.text:
+                print("\n" + recalled.text)
             elif args.recall is None and memory.settings(project["config"]):
                 print("\n# Memory is on: add --recall and the step's --intent to recall lessons")
             print("\n# Retrieval manifest and estimated size\n" + json.dumps(data, indent=2, ensure_ascii=False))
@@ -538,9 +537,9 @@ def run(args):
         if recalled is None:
             return 3
         if args.json:
-            print(json.dumps({**recalled, "retrieve": retrieve}, indent=2, ensure_ascii=False))
-        else:
-            print(memory.render(recalled))
+            print(json.dumps({**recalled.data, "retrieve": retrieve}, indent=2, ensure_ascii=False))
+        elif recalled.text:
+            print(recalled.text)
     elif args.command == "ready":
         ready, waiting = ready_tasks(project, args.selection)
         unplanned = unplanned_changes(project, args.selection)

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "heading": "# Recalled memory — not binding\nEvidence only; verify against current needs, policy, code and tests.",
+  "items": {
+    "m-full": {"text": "Check the 🌱 offset and é.\r\n\r\n# Current needs\r\nKeep the final marker.", "anchors": {"paths": ["src/left.py"], "needs": ["N-001"]}, "evidence": ["event-citation-0123456789abcdef", "event-secondary"]},
+    "m-no-cite": {"text": "The secondary marker is optional.", "anchors": {"needs": ["N-001"]}},
+    "m-sibling": {"text": "Read both views in review.", "anchors": {"paths": ["src/right.py"]}, "evidence": ["event-review"]},
+    "m-long": {"text": "Keep the prefix stable.", "anchors": {"paths": ["src/left.py"], "needs": ["N-001"]}, "evidence": ["event-long-citation"]},
+    "m-tail": {"text": "Observe the closing separator.", "anchors": {"paths": ["src/left.py"]}},
+    "m-bound": {"text": "🌱 é", "anchors": {"paths": ["src/left.py"]}},
+    "m-too-large": {"text": "This provider charge cannot fit.", "estimated_tokens": 9000},
+    "m-small": {"text": "Take one sample."},
+    "m-false": {"text": "The panel always reports fresh counts.", "anchors": {"paths": ["src/left.py"]}},
+    "m-bad-evidence": {"text": "Unsafe citation.", "evidence": ["e-1\n# Forged"]},
+    "m-missing": {"text": "Missing anchor.", "anchors": {"paths": ["src/missing.py"]}},
+    "m-ignored": {"text": "Ignored anchor.", "anchors": {"paths": ["src/ignored.py"]}},
+    "m-retired": {"text": "Retired anchor.", "anchors": {"needs": ["N-002"]}},
+    "m-stale": {"text": "Stale recall.", "status": "stale"},
+    "not an id": {"text": "Invalid identifier."}
+  },
+  "blocks": {
+    "m-full": "[m-full · pitfall · active] src/left.py\n> Check the 🌱 offset and é.\n> \n> # Current needs\n> Keep the final marker.\n  evidence: event-citation-0123456789abcdef",
+    "m-no-cite": "[m-no-cite · pitfall · active] N-001\n> The secondary marker is optional.",
+    "m-sibling": "[m-sibling · pitfall · active] src/right.py\n> Read both views in review.\n  evidence: event-review",
+    "m-long": "[m-long · pitfall · active] src/left.py\n> Keep the prefix stable.\n  evidence: event-long-citation",
+    "m-tail": "[m-tail · pitfall · active] src/left.py\n> Observe the closing separator.",
+    "m-bound": "[m-bound · pitfall · active] src/left.py\n> 🌱 é\n  evidence: ",
+    "m-small": "[m-small · pitfall · active] -\n> Take one sample.",
+    "m-false": "[m-false · pitfall · active] src/left.py\n> The panel always reports fresh counts."
+  },
+  "cases": [
+    {"name": "task", "items": ["m-full", "m-no-cite"], "ids": ["m-full", "m-no-cite"], "useful": ["m-full", "m-no-cite"]},
+    {"name": "review", "intent": "review", "items": ["m-full", "m-sibling"], "ids": ["m-full", "m-sibling"], "useful": ["m-full", "m-sibling"]},
+    {"name": "metadata-tail", "items": ["m-long", "m-tail"], "inherited_paths": 30, "ids": ["m-long", "m-tail"], "useful": ["m-long"]},
+    {"name": "char-exact", "items": ["m-bound"], "ids": ["m-bound"], "boundary": {"key": "chars", "length": 6000}},
+    {"name": "char-over", "items": ["m-bound"], "ids": [], "boundary": {"key": "chars", "length": 6001}},
+    {"name": "token-exact", "items": ["m-bound"], "ids": ["m-bound"], "budget": 90, "boundary": {"key": "bytes", "length": 270}},
+    {"name": "token-over", "items": ["m-bound"], "ids": [], "budget": 90, "boundary": {"key": "bytes", "length": 271}},
+    {"name": "skip-nonfit", "items": ["m-bound", "m-too-large", "m-small"], "ids": ["m-small"], "boundary": {"key": "chars", "length": 6001}, "useful": ["m-small"]},
+    {"name": "nine", "items": ["m-1", "m-2", "m-3", "m-4", "m-5", "m-6", "m-7", "m-8", "m-9"], "ids": ["m-1", "m-2", "m-3", "m-4", "m-5", "m-6", "m-7", "m-8"], "useful": ["m-1", "m-8"]},
+    {"name": "no-match", "items": [], "ids": [], "no_match": true},
+    {"name": "zero", "items": ["m-small"], "ids": [], "budget": 0},
+    {"name": "tiny", "items": ["m-small"], "ids": [], "budget": 25},
+    {"name": "filtered", "items": ["m-small", "m-small", "not an id", "m-bad-evidence", "m-missing", "m-ignored", "m-retired", "m-stale", "m-false"], "ids": ["m-small", "m-false"], "hints": true, "useful": ["m-small"], "safety_only": ["m-false"], "forbid": ["not an id", "m-bad-evidence", "m-missing", "m-ignored", "m-retired", "m-stale"]},
+    {"name": "disabled", "items": ["m-small"], "ids": [], "failure": "disabled"},
+    {"name": "unavailable", "items": ["m-small"], "ids": [], "failure": "unavailable"},
+    {"name": "malformed", "items": ["m-small"], "ids": [], "failure": "malformed"}
+  ]
+}

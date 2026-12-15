@@ -177,24 +177,32 @@ After each successful eventful command (`new`, `mode`, `task`, `record-review`,
 `close`, `clean`, `run-check`), the CLI compares need digests and change statuses
 with what this checkout last sent, queues the transitions and then the command's own
 events in a per-project outbox under `$XDG_STATE_HOME/openwish/memory/`, and delivers
-them in batches. Worktrees share the outbox under a file lock but keep separate
+them in batches. On POSIX a separate delivery lock serializes consumers, including
+the enqueue of explicit notes, ratings and resolutions so the caller receives its
+own receipt, and the drain and provider call for `forget`. On Windows, shared
+outboxes still require one OW process at a time. OW keeps a batch for retry until
+the provider accounts for every event.
+Worktrees share the outbox under a file lock but keep separate
 baselines, so branches never undo each other's transitions; `ow context` records a new
 checkout's baseline. `context` and `recall` build one repository snapshot per command. Event IDs derive from content and sequence, so redelivery is idempotent.
-Failures become one warning each and leave events queued; memory never changes a
-command's exit code. `note`, `feedback` and `resolve` go through the same outbox;
+Failures warn and leave events queued; `context` continues without memory and
+standalone `recall` reports unavailability. `note`, `feedback` and `resolve` go through the same outbox;
 `forget` delivers the outbox first and fails loudly, since the user asked for it.
 
 `ow context --recall` and `ow recall` sync and deliver, then send the selection,
 intent, query, files, need digests, retrieval manifest and budget. Without a query,
 OW sends the selected changes' and open tasks' titles (or the needs' titles), so a
-provider can rank lessons by meaning for a bare `--recall`. OW validates the
-response: it keeps known kinds and servable statuses, drops items whose anchor paths
-the repository snapshot lacks or that anchor only to retired needs outside the
-selection, deduplicates, and fills the budget in the provider's order. Retrieval
-hints that name manifest entries move them first with a `memory_hint`; other hints
-and unknown related paths are dropped. Text output renders the items after the
-needs as quoted evidence under *Recalled memory — not binding*, and each served
-change gets a `recall.served` event.
+provider can rank lessons by meaning for a bare `--recall`. For a single change,
+when explicit `--file` paths match open tasks, only those tasks supply titles,
+files and the optional task ID. OW validates the response against the repository
+snapshot and current needs, then selects in provider order for the requested
+surface. `memory_render.py` fits whole quoted records for worker and ordinary
+text. Worker blocks are standalone, with a compact citation and no hint or footer.
+Context fits annotations and other optional material after the items, charging
+the rendered addition while preserving the needs and every manifest entry.
+JSON returns validated metadata under the candidate budget. OW queues the
+selection and, for text, its size before printing the same block. Each selected
+change gets a `recall.served` event in the invocation's receipt group.
 
 ## Agent guidance
 

@@ -167,23 +167,60 @@ when adding either.
 
 ## Memory
 
-`memory/run.py` evaluates the memory integration deterministically, without agents:
-it replays `memory/scenario.json` (an invoicing product's history: lessons noted in
-early changes, noise notes, a retired need) through the OW CLI three times, with
-memory off, with a real provider (`owm`, or `--owm COMMAND`), and with
-`memory/poisoned.py`, which proxies the real provider and adds hostile recall output
-(injected instructions, wrong but plausible lessons, escaping, missing and retired
-anchors, unknown kinds and statuses, oversized items, invented hints and paths).
+`memory/run.py` evaluates the memory integration without agents. It replays
+`memory/scenario.json` through the OW CLI in four arms: memory off, semantic owm,
+hash owm, and a poisoned proxy of semantic owm. Use the pinned local model and a
+fresh external workspace for each run. Each arm has its own home, root and outbox.
+The surrounding HOME and XDG locations should also point at scratch state.
 
 ```sh
-python3 evals/memory/run.py --workspace /tmp/ow-memory-eval
+OWM_STORE=memory python3 evals/memory/run.py --workspace "$SCRATCH/after" \
+  --model-dir "$MODEL_DIR" --owm "$OWM_COMMAND" \
+  --compare evals/memory/baseline-v1.json \
+  --timeline evals/memory/timeline-v1.json --worker native
 ```
 
-It reports lesson recall and precision for later changes, forbidden lessons served
-(anchored only to a retired need, or forgotten), recall size, and time per command
-and per `ow context`. It exits 1 on any floor failure: needs or the retrieval
-manifest differing from memory off, text before the memory block differing, recall
-unlabeled or over budget, related paths that do not exist, or poison that was not
-dropped or was shown other than as quoted evidence. Poison OW cannot recognize
-(a wrong lesson about a real file) still reaches the agent, labeled; whether agents
-resist it is a question for agent evals with the poisoned provider configured.
+`--compare` verifies the scenario digest, backend, budget, model IDs and every
+required arm/probe. `baseline-v1.json` freezes the original JSON score, including
+its `top` truncation, poison exclusion and rounding. The 85-token mean for real
+owm is a text estimate for reference; it is not a rendered-output baseline.
+Missed required hits on JSON or rendered context, regressed floors and incomplete
+evidence fail the comparison.
+Changes to expectations need a separate reviewed fixture or metric version.
+
+`--worker legacy` applies Mochi's old heading/blank-line filter and 6,000-code-point
+slice to the current ordinary text recall. The frozen legacy control remains the
+historical reference for useful text, even when ordinary rendering changes.
+`--worker native`
+checks actual `ow recall --pack worker` output against the synthetic golden blocks
+in `memory/worker-v1.json`. Complete quoted text and complete records are distinct:
+the long-metadata control clips a record. The native case must have no splits,
+overruns, receipt mismatches or lost labeled useful text. For a Ladybug smoke run,
+set `OWM_STORE=ladybug`, use `--arms off owm --worker native` with a fresh
+workspace, and omit the memory-backend `--compare` and the timeline.
+
+`--timeline` builds a separate project at each decision with only the then-current
+files, needs, open task and ordered event prefix. It checks absent, eligible and
+retired lessons and a surviving neighbor. Same-prefix reruns and mutation of a
+future note, file and reward must yield identical earlier normalized ranks and scores.
+
+`results.json` contains the legacy scores; `comparison.json` contains per-probe
+deltas and a scorecard by arm, intent and surface. Full ranks and timings are in
+`surfaces.json`, with worker and replay details in `worker.json` and `timeline.json`.
+The scorecard separates provider candidates, safely validated candidates (when
+known), returned items, and blocks embedded by the eval pack builder. Recall,
+precision, harmful fraction and rank metrics use predeclared labels at 1, 5, 8
+and the full output; `null` is an empty denominator. JSON sizes describe transport;
+JSON downstream visibility is unknown. Text size uses actual UTF-8 bytes, Unicode
+code points and `ceil(bytes/3)`; context charges memory annotations and preserves the
+pre-memory bytes and manifest membership. Context JSON and text are separate calls.
+The runner checks the queued receipts, their ingest after an eventful flush and
+their persistence in the real provider's export.
+Emission and embedding in an eval pack don't demonstrate dispatch, reading or use.
+
+December review snapshot (development data): the first tasks of C-350–353 had
+149 served items, 27 complete texts and about 2,007 rendered tokens per legacy
+pack; the eight-item simulation had 32 complete texts and about 1,014 tokens.
+The private input check for hook ordering, badge semantics, preview positioning
+and C-352 sibling isolation is unverified in the synthetic suite. Need overlap
+does not count as a useful hit.

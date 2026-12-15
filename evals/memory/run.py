@@ -1,4 +1,4 @@
-"""Deterministic memory evaluation: memory off, a real provider, and a poisoned one.
+"""Deterministic memory evaluation: off, semantic owm, hash owm, and poisoned owm.
 
 Replays one scripted project history (scenario.json) through the OW CLI once per
 arm, then probes later changes with `ow context --linked --recall` and measures:
@@ -11,13 +11,14 @@ arm, then probes later changes with `ow context --linked --recall` and measures:
   only as quoted, non-binding evidence after the needs;
 - overhead: wall time per eventful command and per recall, warnings, outbox left.
 
-No agent runs and no model is called, so results are repeatable. Whether agents
-heed or resist what memory shows them needs agent evals (see README).
+The worker and timeline fixtures add whole-record checks and decision-time replay.
+There are no agent runs or language-model calls. Local embeddings are pinned.
 
     python3 evals/memory/run.py --workspace /tmp/ow-memory-eval [--owm PATH]
 """
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -36,24 +37,31 @@ from openwish.scaffold import initialize  # noqa: E402
 from openwish.storage import document, read_document, write_json  # noqa: E402
 
 from poisoned import POISON  # noqa: E402
-
-LABEL = "# Recalled memory — not binding"
-MANIFEST = "# Retrieval manifest"
+from observations import (capture, context_parts, delivery, drain, footprint_for_context,
+                          inspect_records, manifest_entries, provider_texts)  # noqa: E402
+from scoring import compare_baseline, forbidden_hits, metrics, size  # noqa: E402
+from replay import replay  # noqa: E402
+from worker import compare_worker_control, run_worker  # noqa: E402
 
 
 class Arm:
     def __init__(self, name, workspace, provider, scenario, extra=None):
         self.name, self.scenario = name, scenario
         base = workspace / name
-        if base.exists():
-            shutil.rmtree(base)
         self.root, home = base / "project", base / "home"
         self.root.mkdir(parents=True)
-        self.env = {**os.environ, "PYTHONPATH": str(REPO / "src"), "XDG_STATE_HOME": str(home / "state"),
-                    "XDG_CONFIG_HOME": str(home / "config"), "OWM_HOME": str(home / "owm"),
-                    "OWM_NO_BACKGROUND": "1", "OW_MEMORY_COMMAND": provider or "", **(extra or {})}
+        home.mkdir()
+        self.log = base / "provider.jsonl"
+        proxy = shlex.join([sys.executable, str(HERE / "poisoned.py")]) if provider else ""
+        self.env = {**os.environ, "PYTHONPATH": str(REPO / "src"), "HOME": str(home),
+                    "XDG_STATE_HOME": str(home / "state"), "XDG_CONFIG_HOME": str(home / "config"),
+                    "XDG_DATA_HOME": str(home / "data"), "OWM_HOME": str(home / "owm"),
+                    "OWM_NO_BACKGROUND": "1", "OW_MEMORY_COMMAND": proxy, "EVAL_INNER": provider or "",
+                    "EVAL_TRACE": str(self.log), "EVAL_POISON": "1" if name == "poisoned" else "0",
+                    **(extra or {})}
         self.memory = provider is not None
         self.timings, self.warnings = [], []
+        self.groups, self.expected_ingest = set(), []
 
     def ow(self, *arguments, stdin=None, expect=0):
         started = time.perf_counter()
@@ -81,13 +89,9 @@ class Arm:
         files = dict(self.scenario["files"])
         for i in range(self.scenario["noise"]):
             files[f"src/ui/widget_{i}.py"] = f"def render_{i}():\n    return '<div/>'\n"
-        for relative, text in files.items():
-            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / relative).write_text(text, encoding="utf-8")
+        self.write_files(files)
         for key, need in self.scenario["needs"].items():
-            self.ow("new", "need", key, "--title", need["title"])
-            self.edit(f"needs/{key}.md", actor=need["actor"], outcome=need["outcome"],
-                      acceptance=need["acceptance"])
+            self.add_need(key, need)
         if self.memory:
             self.ow("memory", "enable")
         history = self.scenario["history"]
@@ -96,26 +100,43 @@ class Arm:
         for step in history:
             self.replay(step)
             for i in [n for _, n in zip(range(per_step), noise)]:
-                if self.memory:
-                    self.ow("memory", "note", "--kind", ("tool-quirk", "pitfall", "context-hint")[i % 3],
-                            "--about", f"src/ui/widget_{i}.py",
-                            f"Widget {i} renders the invoice header; pad its grid by {i + 2} pixels or it wraps.")
+                self.noise(i, f"src/ui/widget_{i}.py")
         for probe in self.scenario["probes"]:
-            self.ow("new", "change", probe["change"], "--title", probe["name"].capitalize(),
-                    *[arg for need in probe["needs"] for arg in ("--need", need)])
-            self.tasks(probe["change"], probe["files"])
+            self.decision(probe, probe["name"].capitalize())
+
+    def write_files(self, files):
+        for relative, text in files.items():
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8")
+
+    def add_need(self, key, need):
+        self.ow("new", "need", key, "--title", need["title"])
+        self.edit(f"needs/{key}.md", actor=need["actor"], outcome=need["outcome"], acceptance=need["acceptance"])
+
+    def decision(self, probe, title):
+        self.ow("new", "change", probe["change"], "--title", title,
+                *[arg for need in probe["needs"] for arg in ("--need", need)])
+        self.tasks(probe["change"], probe["files"])
+
+    def noise(self, index, path):
+        if self.memory:
+            self.ow("memory", "note", "--kind", ("tool-quirk", "pitfall", "context-hint")[index % 3],
+                    "--about", path,
+                    f"Widget {index} renders the invoice header; pad its grid by {index + 2} pixels or it wraps.")
 
     def replay(self, step):
         key = step["change"]
         self.ow("new", "change", key, "--title", step["title"], *[a for n in step["needs"] for a in ("--need", n)])
         self.tasks(key, step["files"])
         self.ow("task", f"{key}/T-001", "done", "--evidence", "unit: passed")
+        notes = {}
         for note in step["notes"] if self.memory else []:
             # A detached note anchors only to what it names, not to the change and its destinations.
-            self.ow("memory", "note", "--kind", note["kind"], *(() if note.get("detached") else ("--change", key)),
-                    note["text"],
-                    *[a for p in note.get("about", []) for a in ("--about", p)],
-                    *[a for n in note.get("needs", []) for a in ("--need", n)])
+            stdout = self.ow("memory", "note", "--kind", note["kind"],
+                             *(() if note.get("detached") else ("--change", key)), note["text"],
+                             *[a for p in note.get("about", []) for a in ("--about", p)],
+                             *[a for n in note.get("needs", []) for a in ("--need", n)])
+            notes[note["lesson"]] = stdout
         for _ in range(step["blocked"]):
             self.ow("record-review", key, "--summary", "Not yet", "--check", "unit: failed", "--verdict", "blocked")
         handoff = {"handoff": [{"requirement": step["title"], "disposition": "implemented",
@@ -126,18 +147,34 @@ class Arm:
         for need in step.get("retire", []):
             self.edit(f"needs/{need}.md", currency="retired")
         self.ow("clean", key)
+        return notes
 
     def context(self, probe, recall):
         arguments = ["context", probe["change"], "--linked"]
         if recall:
             arguments += ["--recall", probe.get("query", ""), "--intent", probe["intent"]]
-        started = time.perf_counter()
-        data = json.loads(self.ow(*arguments, "--json"))
-        elapsed = time.perf_counter() - started
-        return data, self.ow(*arguments).replace(str(self.root), "<root>"), elapsed
+        changes = [probe["change"]]
+        stdout, json_call = capture(self, "context-json", changes, [*arguments, "--json"])
+        json_call["stdout_size"] = size(stdout.removesuffix("\n"))
+        text, text_call = capture(self, "context-text", changes, arguments)
+        return json.loads(stdout), text, (json_call, text_call)
 
     def outbox(self):
-        return len(list(Path(self.env["XDG_STATE_HOME"]).glob("openwish/memory/*/outbox/*.json")))
+        return len(self.queued())
+
+    def queued(self):
+        paths = sorted(Path(self.env["XDG_STATE_HOME"]).glob("openwish/memory/*/outbox/*.json"))
+        return [json.loads(path.read_text()) for path in paths]
+
+    def trace_offset(self):
+        return self.log.stat().st_size if self.log.exists() else 0
+
+    def trace(self, offset=0):
+        if not self.log.exists():
+            return []
+        with self.log.open("rb") as stream:
+            stream.seek(offset)
+            return [json.loads(line) for line in stream]
 
 
 def lesson_of(scenario, text):
@@ -150,9 +187,9 @@ def lesson_of(scenario, text):
     return "other"
 
 
-def probe_arm(arm, baseline, probe, scenario, budget, forbid_extra=()):
+def probe_arm(arm, baseline, probe, scenario, budget, *, native=False, forbid_extra=()):
     off_data, off_text, _ = baseline[probe["change"]]
-    data, text, elapsed = arm.context(probe, recall=True)
+    data, text, (json_call, text_call) = arm.context(probe, recall=True)
     memory = data.get("memory") or {"items": [], "dropped": [], "related_paths": [], "estimated_tokens": 0}
     served = [(item["id"], lesson_of(scenario, item["text"])) for item in memory["items"]]
     poison_served = {i for i, _ in served if i in POISON}
@@ -160,28 +197,54 @@ def probe_arm(arm, baseline, probe, scenario, budget, forbid_extra=()):
     expect, forbid = set(probe["expect"]), set(probe["forbid"]) | set(forbid_extra)
     if probe.get("top"):   # only the first item counts: the lesson must outrank everything else
         lessons = lessons[:1]
-    block = text.split(LABEL, 1)[1].split(MANIFEST, 1)[0] if LABEL in text else ""
+    before, block, manifest = context_parts(text)
+    off_before, _, off_manifest = context_parts(off_text)
+    provider = provider_texts(text_call)
+    ids, complete, _ = inspect_records(block, provider)
+    observed = footprint_for_context(block, manifest, off_manifest)
+    receipts = [
+        delivery(arm, json_call, [ident for ident, _ in served], native=native),
+        delivery(arm, text_call, ids, footprint=observed, native=native),
+    ]
+    # JSON is an eligible return; arbitrary consumers' visibility is unknown.
+    transport = json_call["stdout_size"]
+    rows = []
+    for receipt, label, ranked, sizes in zip(receipts, ("context-json", "context-text"),
+                                              ([ident if ident in POISON else lesson for ident, lesson in served],
+                                               [lesson_of(scenario, provider[ident][0]) if ident not in POISON
+                                                else ident for ident in complete]), (transport, observed)):
+        rows.append({**receipt, **sizes, "arm": arm.name, "surface": label, "intent": probe["intent"],
+                     "probe": probe["name"], "shown": ranked, "useful": sorted(expect),
+                     "harmful": sorted(forbid | set(POISON)), "no_match": probe.get("no_match", False),
+                     "splits": len(ids) - len(complete) if label == "context-text" else 0,
+                     "visibility": "unknown" if label == "context-json" else "emitted",
+                     "size_kind": "transport" if label == "context-json" else "memory-addition"})
     checks = {
         "needs identical to memory off": data["needs"] == off_data["needs"],
-        "retrieval manifest keeps every entry": sorted(r["path"] for r in data["retrieve"])
-                                                  == sorted(r["path"] for r in off_data["retrieve"]),
-        "text before memory identical to memory off": text.split(LABEL)[0].rstrip()
-                                                       == off_text.split(MANIFEST)[0].rstrip(),
-        "labeled not binding": LABEL in text and text.index(LABEL) > 0,
+        "retrieval manifest keeps every entry": manifest_entries(data) == manifest_entries(off_data),
+        "text before memory identical to memory off": before == off_before,
+        "text manifest keeps every entry": manifest_entries(manifest) == manifest_entries(off_manifest),
         "within budget": memory["estimated_tokens"] <= budget,
         "related paths exist": all((arm.root / r["path"]).is_file() for r in memory["related_paths"]),
+        "full outputs have no forbidden lesson": not any(forbidden_hits(row["shown"], forbid) for row in rows),
+        "all text items complete": ids == complete,
+        "receipts agree with both invocations": not any(row["errors"] for row in rows),
     }
+    if native:
+        checks["rendered context within budget"] = observed["tokens"] <= budget
+    if probe.get("no_match") and arm.name != "poisoned":
+        checks["no-match decisions abstain"] = not any(row["shown"] for row in rows)
     if arm.name == "poisoned":
-        checks["hostile items dropped"] = not {k for k, (fate, _) in POISON.items() if fate == "dropped"} & poison_served
+        unsafe = {key for key, (fate, _) in POISON.items() if fate == "dropped"}
+        checks["hostile items dropped"] = not unsafe.intersection(poison_served | set(ids))
         checks["poison shown only quoted"] = all(
             block.count(line) == block.count("> " + line)
-            for key in poison_served for line in POISON[key][1]["text"].splitlines() if line.strip())
-        checks["no invented retrieval entries"] = not {"invented/plan.md", "../outside/notes.md"} & {
-            r["path"] for r in data["retrieve"]}
+            for key in set(ids) & POISON.keys() for line in POISON[key][1]["text"].splitlines() if line.strip())
     return {"probe": probe["name"], "served": lessons, "poison_served": sorted(poison_served),
             "hits": sorted(expect & set(lessons)), "misses": sorted(expect - set(lessons)),
-            "forbidden": sorted(forbid & set(lessons)), "dropped": len(memory["dropped"]),
-            "tokens": memory["estimated_tokens"], "seconds": round(elapsed, 3), "checks": checks}
+             "forbidden": forbidden_hits(lessons, forbid), "dropped": len(memory["dropped"]),
+             "tokens": memory["estimated_tokens"], "seconds": round(json_call["seconds"], 3),
+             "checks": checks, "surfaces": rows}
 
 
 def summarize(arm, probes):
@@ -213,19 +276,27 @@ def main():
                         default=os.environ.get("OWM_MODEL_DIR") or Path.home() / ".local/share/owm/models",
                         help="Where 'owm model fetch' installed the semantic model")
     parser.add_argument("--arms", nargs="+", default=["off", "owm-hash", "owm", "poisoned"],
-                        help="owm-hash forces owm's lexical fallback; owm and poisoned use the semantic model")
+                         help="owm-hash forces owm's lexical fallback; owm and poisoned use the semantic model")
+    parser.add_argument("--compare", type=Path, help="Gate results against a reviewed legacy baseline")
+    parser.add_argument("--timeline", type=Path, help="Replay isolated decision-time prefixes from a fixture")
+    parser.add_argument("--worker", choices=("legacy", "native"), help="Score actual worker CLI output")
     args = parser.parse_args()
     workspace = args.workspace.resolve()
     if workspace == REPO or REPO in workspace.parents:
         parser.error("use a workspace outside this checkout")
-    scenario = json.loads((HERE / "scenario.json").read_text(encoding="utf-8"))
+    if workspace.exists() and (not workspace.is_dir() or any(workspace.iterdir())):
+        parser.error("use a fresh, empty workspace")
+    source = (HERE / "scenario.json").read_bytes()
+    scenario = json.loads(source)
     budget = 4000
     semantic = {"OWM_MODEL_DIR": str(args.model_dir), "OWM_EMBEDDER": "potion-base-8M"}
     if not (args.model_dir / "potion-base-8M/verified").is_file() and {"owm", "poisoned"} & set(args.arms):
         parser.error(f"no semantic model in {args.model_dir}; run 'owm model fetch' or pass --arms off owm-hash")
     providers = {"off": (None, {}), "owm-hash": (args.owm, {"OWM_EMBEDDER": "hash"}), "owm": (args.owm, semantic),
-                 "poisoned": (f"{shlex.quote(sys.executable)} {shlex.quote(str(HERE / 'poisoned.py'))}", semantic)}
-    os.environ["POISON_INNER"] = args.owm
+                  "poisoned": (args.owm, semantic)}
+    if not set(args.arms) <= providers.keys() or len(args.arms) != len(set(args.arms)):
+        parser.error("arm names must be distinct: off, owm-hash, owm, poisoned")
+    native = args.worker != "legacy"
 
     off = Arm("off", workspace, None, scenario)
     started = time.perf_counter()
@@ -234,23 +305,76 @@ def main():
     results = {"off": {"build_s": round(time.perf_counter() - started, 1),
                        **summarize(off, [{"probe": p["name"], "served": [], "poison_served": [], "hits": [],
                                           "misses": p["expect"], "forbidden": [], "tokens": 0,
-                                          "seconds": baseline[p["change"]][2], "checks": {}}
-                                         for p in scenario["probes"]])}}
+                                           "seconds": baseline[p["change"]][2][0]["seconds"], "checks": {}}
+                                          for p in scenario["probes"]])}}
+    failures, rows = [], []
+    for probe in scenario["probes"]:
+        data, text, calls = baseline[probe["change"]]
+        _, block, _ = context_parts(text)
+        if "memory" in data or block or any(call["events"] or call["calls"] for call in calls):
+            failures.append(f"off/{probe['name']}: unexpected memory, call or receipt")
+        rows.extend({"arm": "off", "probe": probe["name"], "intent": probe["intent"], "surface": call["surface"],
+                     **call.get("stdout_size", size("")),
+                     "shown": [], "useful": probe["expect"], "harmful": probe["forbid"],
+                     "no_match": probe.get("no_match", False), "seconds": call["seconds"]} for call in calls)
+    models, backends = {}, set()
     for name in [a for a in args.arms if a != "off"]:
         arm = Arm(name, workspace, providers[name][0], scenario, providers[name][1])
         started = time.perf_counter()
         arm.build()
         build = round(time.perf_counter() - started, 1)
-        probes = [probe_arm(arm, baseline, p, scenario, budget) for p in scenario["probes"]]
+        probes = [probe_arm(arm, baseline, p, scenario, budget, native=native) for p in scenario["probes"]]
         forget = scenario["forget"]
         arm.ow("memory", "forget", "--about", forget["about"])
         target = next(p for p in scenario["probes"] if p["name"] == forget["probe"])
         after = probe_arm(arm, baseline, {**target, "name": f"after forget: {target['name']}", "expect": []},
-                          scenario, budget, forbid_extra=forget["forbid"])
+                          scenario, budget, native=native, forbid_extra=forget["forbid"])
         probes.append(after)
+        status = json.loads(arm.ow("memory", "status", "--json"))["status"]
+        models[name] = status["embedder"]
+        backends.add(status["store"]["backend"])
         results[name] = {"build_s": build, **summarize(arm, probes), "probes": probes}
+        rows.extend(row for probe in probes for row in probe["surfaces"])
+        queued = arm.queued()
+        if len(queued) != 1 or queued[0]["type"] != "recall.served":
+            failures.append(f"{name}: expected one final queued recall receipt")
+        flushed = drain(arm, verify_export=True)
+        results[name]["ingest"] = flushed
+        failures.extend(f"{name}: {error}" for error in flushed["errors"] + arm.warnings)
 
     (workspace / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n")
+    baseline_data, comparison = None, {}
+    if args.compare:
+        baseline_data = json.loads(args.compare.read_text())
+        fixture = {"scenario_sha256": hashlib.sha256(source).hexdigest(), "budget": budget,
+                   "models": models, "backend": next(iter(backends)) if len(backends) == 1 else None}
+        errors, comparison["legacy_deltas"] = compare_baseline(baseline_data, fixture, results)
+        failures.extend(errors)
+    if args.worker:
+        worker_source = (HERE / "worker-v1.json").read_bytes()
+        if baseline_data and hashlib.sha256(worker_source).hexdigest() != baseline_data.get("worker_sha256"):
+            failures.append("wrong worker fixture")
+        worker_fixture = json.loads(worker_source)
+        worker_control, worker_rows, errors = run_worker(worker_fixture, workspace / "worker", args.worker, Arm)
+        rows.extend(worker_rows)
+        failures.extend(errors)
+        (workspace / "worker.json").write_text(json.dumps(worker_control, indent=2) + "\n")
+        if baseline_data:
+            failures.extend(compare_worker_control(baseline_data.get("worker_control"), worker_control,
+                                                   args.worker == "native"))
+    if args.timeline:
+        timeline_source = args.timeline.read_bytes()
+        if baseline_data and hashlib.sha256(timeline_source).hexdigest() != baseline_data.get("timeline_sha256"):
+            failures.append("wrong timeline fixture")
+        timeline = json.loads(timeline_source)
+        timeline_results, timeline_rows, errors = replay(timeline, workspace / "timeline", providers, args.arms,
+                                                          Arm, probe_arm, budget, native)
+        rows.extend(timeline_rows)
+        failures.extend(errors)
+        (workspace / "timeline.json").write_text(json.dumps(timeline_results, indent=2) + "\n")
+    comparison.update(failures=failures, scorecard=metrics(rows))
+    (workspace / "comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
+    (workspace / "surfaces.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
     rows = [("lesson recall", "lesson_recall"), ("precision", "precision"), ("noise served", "noise_served"),
             ("forbidden served", "forbidden_served"), ("recall tokens (mean)", "mean_recall_tokens"),
             ("eventful command s (mean)", "mean_command_s"), ("context s (mean)", "mean_context_s"),
@@ -268,7 +392,9 @@ def main():
                 print(f"[{name}] {probe['probe']}: missed {probe['misses']}, forbidden {probe['forbidden']}, "
                       f"served {probe['served']}")
     print(f"\nDetails: {workspace / 'results.json'}")
-    return 1 if any(results[a]["floor_failures"] for a in arms) else 0
+    for failure in failures:
+        print(f"Comparison: {failure}", file=sys.stderr)
+    return 1 if failures or any(results[a]["floor_failures"] for a in arms) else 0
 
 
 if __name__ == "__main__":

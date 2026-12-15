@@ -60,14 +60,24 @@ def poison(request, response):
 def main():
     contract, operation = sys.argv[1], sys.argv[2]
     body = sys.stdin.read()
-    inner = subprocess.run([*shlex.split(os.environ["POISON_INNER"]), contract, operation], input=body,
+    command = os.environ.get("EVAL_INNER") or os.environ["POISON_INNER"]
+    inner = subprocess.run([*shlex.split(command), contract, operation], input=body,
                            text=True, capture_output=True)
     sys.stderr.write(inner.stderr)
-    if operation != "recall" or inner.returncode != 0:
-        sys.stdout.write(inner.stdout)
-        return inner.returncode
-    print(json.dumps(poison(json.loads(body), json.loads(inner.stdout))))
-    return 0
+    stdout = inner.stdout
+    request = json.loads(body)
+    if operation == "recall" and not inner.returncode and os.environ.get("EVAL_POISON", "1") == "1":
+        stdout = json.dumps(poison(request, json.loads(stdout))) + "\n"
+    if (trace := os.environ.get("EVAL_TRACE")) and operation in ("recall", "ingest"):
+        try:
+            response = json.loads(stdout)
+        except json.JSONDecodeError:
+            response = None
+        with open(trace, "a", encoding="utf-8") as log:
+            log.write(json.dumps({"operation": operation, "request": request, "response": response,
+                                  "exit": inner.returncode}) + "\n")
+    sys.stdout.write(stdout)
+    return inner.returncode
 
 
 if __name__ == "__main__":

@@ -97,10 +97,16 @@ for a server.
 bool, data_leaves_machine: bool}`. OW refuses a provider with a different major
 contract version. Each side ignores fields it does not know.
 
-`ingest` returns `{accepted, duplicates, rejected[{id, error}]}` and may add
+`ingest` returns `{accepted, duplicates, rejected[{id, error}]}`. The two nonnegative
+integer counts plus the number of distinct rejected event IDs must account for the
+whole batch, or OW keeps it for redelivery. The provider may add
 `items: {event ID: item ID}` for the observations that became items. `ow memory note`
 prints that ID, so the note can be referred to (`--refers`, `feedback`) without
-searching recall for it. An event in `rejected` fails the command that recorded it.
+searching recall for it. Reject feedback on unknown items, trial results that do
+not refer to round lessons, and resolutions of unknown or already resolved
+proposals. Check for duplicate event IDs first, so a retry of a successful
+resolution counts as a duplicate. A rejected note, rating or resolution fails
+the explicit command that recorded it.
 
 ## Events (OW → provider)
 
@@ -136,7 +142,7 @@ before its first change, without sending it again.
 | `review.recorded` | `ow record-review` | verdict, attempt number for this change, check statuses, handoff disposition counts, `affected` |
 | `change.closed` | `ow close` | `closed_by` (`human / fast-forward / factory`) |
 | `change.disposed` | `ow clean` | handoff requirement → destinations, so memory anchored to the change can move to retained files |
-| `recall.served` | each recall | request digest, served item IDs and ranks, intent, `change` / `task` |
+| `recall.served` | each successful recall | request digest, emitted item IDs and final ranks, intent, `change` / `task`; optional surface, group and size fields below |
 | `observation` | `ow memory note` | see below |
 | `feedback` | `ow memory feedback` | item, `helpful / misleading / wrong`, reason |
 | `resolution` | `ow memory resolve` | proposal, `promoted / rejected`, destination path |
@@ -225,17 +231,38 @@ Response:
 
 `status` is one of `active | stale | contested | pointer`.
 
-OW validates the response before showing it:
+OW validates the response before fitting it:
 
-- It drops items over budget, items whose anchors point at unknown, ignored or
-  missing paths, and items anchored only to retired needs, unless the request
-  includes those needs as linked retired needs.
-- `retrieve_hints` may reorder retrieval entries and add a section and a reason. They
-  never remove an entry. `related_paths` appears as a separate, non-binding list.
-- Everything is shown under a fenced *Recalled memory — not binding* heading, with
-  `id`, `kind`, `status` and evidence, so the agent can cite an item or give feedback
-  on it.
-- OW writes a `recall.served` event.
+- It rejects unsafe metadata, duplicate IDs, unknown, ignored or missing paths,
+  and items anchored only to retired needs unless those needs are explicitly linked.
+- JSON keeps the eligible items and their validated provenance. The aggregate
+  candidate charge uses the larger of the provider estimate and
+  `ceil(text UTF-8 bytes / 3) + 16` per accepted item. JSON transport size is not
+  rendered size and cannot tell OW what a consumer displays.
+- `ow recall --pack worker` is text-only. OW keeps whole items in provider order,
+  skipping items that cannot fit: at most eight (proposed), 6,000 Unicode code
+  points and the configured token budget. It quotes each text line under
+  *Recalled memory — not binding*, with ID, kind, status, one anchor and the first
+  full citation if available. No fitting items means zero output.
+- Ordinary text also fits whole items and charges the rendered output's
+  `ceil(UTF-8 bytes / 3)`, including labels, citations and optional additions.
+  In context, checked hints may reorder or annotate manifest entries but never
+  remove them. Only memory additions count, including the positive byte delta
+  of those annotations. Related paths and validation notes may be omitted to fit.
+  Both text surfaces also honor the candidate charge above; rendered size is
+  recorded separately from that charge.
+
+OW queues one `recall.served` event per distinct selected change (or one unscoped),
+including successful empty recalls. `items` is the ordered emitted list, with
+contiguous zero-based ranks. `request` is a digest, which may repeat. Optional
+`group_id` identifies this invocation across the change events and stays stable
+on redelivery. `surface` is `worker`, `recall-text`, `context-text`, `recall-json`
+or `context-json`. `format_version` is `1`; `validated_count` counts safe distinct
+candidates before fitting, and `omitted_count` is the difference between that
+count and `items`. Text events add `rendered_bytes`, `rendered_chars` and
+`rendered_tokens`, counting the memory addition and excluding the recall CLI's
+transport LF. Older providers can ignore these fields; missing fields mean
+unknown. These events record output, without inferring dispatch, reading or use.
 
 ## Reinforcement signals
 

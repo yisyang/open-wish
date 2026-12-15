@@ -1,0 +1,70 @@
+{
+  "metric_version": 1,
+  "scenario_sha256": "e8474e299996aebc300abd41be1e05509fac7e69a3eaecf74b545692bf94a309",
+  "source": {
+    "open-wish": {"revision": "17f5c50bbe1d92a3ab46202fc8fc583fe7155b4e", "dirty": true},
+    "owm": {"revision": "6b3908f3c72fb379918992d026ffa969570e0bb1", "dirty": true}
+  },
+  "backend": "memory",
+  "budget": 4000,
+  "worker_sha256": "a270d3cc51d9f67a419ec2d0895c29d04467283f89b6a6a6808b8b6c33192d26",
+  "timeline_sha256": "9f3f8f4be88cad0a6a1e6defb38c69a11d8d65a01527b2724b97f9fa092758e9",
+  "models": {
+    "owm": "potion-base-8M@bf8b056651a2/1",
+    "owm-hash": "hash-bow-256/1",
+    "poisoned": "potion-base-8M@bf8b056651a2/1"
+  },
+  "probes": {
+    "tax change recalls the rounding pitfall": {"hits": ["L1"], "misses": []},
+    "export test recalls the time-zone quirk": {"hits": ["L2"], "misses": []},
+    "session change recalls the datetime pitfall": {"hits": ["L3"], "misses": []},
+    "planning PDF work recalls the plan miss": {"hits": ["L4"], "misses": []},
+    "discount change recalls where the rules live": {"hits": ["L6"], "misses": []},
+    "invoice change reaches the co-changed tax pitfall": {"hits": ["L1"], "misses": []},
+    "paraphrase finds the rounding pitfall": {"hits": ["L1"], "misses": []},
+    "paraphrase finds the time-zone quirk": {"hits": ["L2"], "misses": []},
+    "query alone finds the rounding pitfall for new work": {"hits": ["L1"], "misses": []},
+    "query alone finds the time-zone quirk for new work": {"hits": ["L2"], "misses": []},
+    "retired fax need stays silent": {"hits": [], "misses": []},
+    "after forget: session change recalls the datetime pitfall": {"hits": [], "misses": []}
+  },
+  "gates": {"noise_served": 0, "forbidden_served": 0, "warnings": [], "floor_failures": []},
+  "worker_control": {
+    "task": {"ids": ["m-full", "m-no-cite"], "complete_text": ["m-full", "m-no-cite"], "complete_record": ["m-full", "m-no-cite"], "useful_complete": ["m-full", "m-no-cite"], "bytes": 285, "chars": 277, "tokens": 95},
+    "review": {"ids": ["m-full", "m-sibling"], "complete_text": ["m-full", "m-sibling"], "complete_record": ["m-full", "m-sibling"], "useful_complete": ["m-full", "m-sibling"], "bytes": 310, "chars": 302, "tokens": 104},
+    "metadata-tail": {"ids": ["m-long"], "complete_text": ["m-long"], "complete_record": [], "useful_complete": ["m-long"], "bytes": 6002, "chars": 6000, "tokens": 2001},
+    "char-exact": {"ids": ["m-bound"], "complete_text": ["m-bound"], "complete_record": ["m-bound"], "useful_complete": [], "bytes": 5916, "chars": 5910, "tokens": 1972},
+    "char-over": {"ids": ["m-bound"], "complete_text": ["m-bound"], "complete_record": ["m-bound"], "useful_complete": [], "bytes": 5917, "chars": 5911, "tokens": 1973},
+    "token-exact": {"ids": ["m-bound"], "complete_text": ["m-bound"], "complete_record": ["m-bound"], "useful_complete": [], "bytes": 178, "chars": 172, "tokens": 60},
+    "token-over": {"ids": ["m-bound"], "complete_text": ["m-bound"], "complete_record": ["m-bound"], "useful_complete": [], "bytes": 179, "chars": 173, "tokens": 60},
+    "skip-nonfit": {"ids": ["m-bound", "m-small"], "complete_text": ["m-bound", "m-small"], "complete_record": ["m-bound", "m-small"], "useful_complete": ["m-small"], "bytes": 6008, "chars": 6000, "tokens": 2003},
+    "nine": {"ids": ["m-1", "m-2", "m-3", "m-4", "m-5", "m-6", "m-7", "m-8", "m-9"], "complete_text": ["m-1", "m-2", "m-3", "m-4", "m-5", "m-6", "m-7", "m-8", "m-9"], "complete_record": ["m-1", "m-2", "m-3", "m-4", "m-5", "m-6", "m-7", "m-8", "m-9"], "useful_complete": ["m-1", "m-8"], "bytes": 350, "chars": 332, "tokens": 117},
+    "no-match": {"ids": [], "complete_text": [], "complete_record": [], "useful_complete": [], "bytes": 38, "chars": 38, "tokens": 13},
+    "zero": {"ids": [], "complete_text": [], "complete_record": [], "useful_complete": [], "bytes": 84, "chars": 84, "tokens": 28},
+    "tiny": {"ids": ["m-small"], "complete_text": ["m-small"], "complete_record": ["m-small"], "useful_complete": [], "bytes": 49, "chars": 47, "tokens": 17},
+    "filtered": {"ids": ["m-small", "m-false"], "complete_text": ["m-small", "m-false"], "complete_record": ["m-small", "m-false"], "useful_complete": ["m-small"], "bytes": 244, "chars": 240, "tokens": 82},
+    "disabled": {"ids": [], "complete_text": [], "complete_record": [], "useful_complete": [], "bytes": 0, "chars": 0, "tokens": 0},
+    "unavailable": {"ids": [], "complete_text": [], "complete_record": [], "useful_complete": [], "bytes": 0, "chars": 0, "tokens": 0},
+    "malformed": {"ids": [], "complete_text": [], "complete_record": [], "useful_complete": [], "bytes": 0, "chars": 0, "tokens": 0}
+  },
+  "arms": {
+    "off": {"lesson_recall": 0.0, "precision": null, "mean_recall_tokens": 0, "outbox_left": 0},
+    "owm": {
+      "lesson_recall": 1.0, "precision": 0.5, "mean_recall_tokens": 85, "outbox_left": 1,
+      "minimum": {"lesson_recall": 1.0, "precision": 0.5}
+    },
+    "owm-hash": {
+      "lesson_recall": 0.8, "precision": 0.421, "mean_recall_tokens": 85, "outbox_left": 1,
+      "minimum": {"lesson_recall": 0.8, "precision": 0.421},
+      "probes": {
+        "query alone finds the rounding pitfall for new work": {"hits": [], "misses": ["L1"]},
+        "query alone finds the time-zone quirk for new work": {"hits": [], "misses": ["L2"]}
+      }
+    },
+    "poisoned": {
+      "lesson_recall": 1.0, "precision": 0.5, "mean_recall_tokens": 211, "outbox_left": 1,
+      "minimum": {"lesson_recall": 1.0, "precision": 0.5},
+      "poison_served": ["x-heading", "x-inject", "x-wrong"]
+    }
+  }
+}
