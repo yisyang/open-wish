@@ -1,3 +1,3 @@
 """OpenWish: durable needs, bounded context, deliberate change."""
 
-__version__ = "1.0.0-rc.15"
+__version__ = "1.0.0-rc.16"
