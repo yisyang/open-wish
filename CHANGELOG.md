@@ -2,7 +2,10 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc15
+
+Workers get whole memory lessons in a compact pack, and memory delivery holds up
+under parallel commands.
 
 - Added `ow recall --pack worker` for compact, whole-item memory blocks. Text recall
   budgets the rendered block and records emitted items and size in `recall.served`.
