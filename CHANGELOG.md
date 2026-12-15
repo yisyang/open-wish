@@ -2,11 +2,11 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## v1.0.0rc16
+## v1.0.0rc17
 
 Workers get whole memory lessons in a compact pack, and memory delivery holds up
-under parallel commands. (The v1.0.0rc15 tag failed its Python 3.14 check and was
-never published; rc16 carries the same changes.)
+under parallel commands. (The v1.0.0rc15 and rc16 tags failed a Python 3.14 test and were
+never published; rc17 carries the same changes.)
 
 - Added `ow recall --pack worker` for compact, whole-item memory blocks. Text recall
   budgets the rendered block and records emitted items and size in `recall.served`.
