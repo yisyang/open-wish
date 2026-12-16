@@ -557,6 +557,66 @@ class RecallTests(MemoryCase):
         self.assertTrue(out.startswith("# Recalled memory — not binding"))
         self.assertNotIn("No manual row copying", out)
 
+    def test_library_reserves_budget_and_follows_project_items_on_all_surfaces(self):
+        own = [self.item(f"m-{i}", text="Own lesson", evidence=[]) for i in range(8)]
+        library = [self.item(f"lib:{i}", kind="context-hint", anchors={}, text=f"Note {i}", evidence=[])
+                   for i in range(2)]
+        self.recall_fixture(own, budget=180, library=library)
+        for args in (("recall", "C-001"), ("context", "C-001", "--recall"),
+                     ("recall", "C-001", "--pack", "worker")):
+            with self.subTest(args=args):
+                out = self.cli(*args).stdout
+                self.assertIn("# Recalled memory — not binding", out)
+                self.assertLess(out.index("[m-0"), out.index("[lib:0"))
+                self.assertLess(out.index("[lib:0"), out.index("[lib:1"))
+                self.assertNotIn("[m-7", out)
+        for args in (("recall", "C-001", "--json"), ("context", "C-001", "--recall", "--json")):
+            with self.subTest(args=args):
+                data = json.loads(self.cli(*args).stdout)
+                data = data.get("memory", data)
+                ids = [item["id"] for item in data["items"]]
+                self.assertEqual(ids[-2:], ["lib:0", "lib:1"])
+                self.assertNotIn("m-7", ids)
+                self.assertLessEqual(data["estimated_tokens"], 180)
+        self.deliver()
+        for event in (event for event in self.events() if event["type"] == "recall.served"):
+            ids = [item["id"] for item in event["data"]["items"]]
+            self.assertEqual(ids[-2:], ["lib:0", "lib:1"])
+            self.assertEqual(event["data"]["validated_count"], 10)
+            self.assertEqual(event["data"]["omitted_count"], 10 - len(ids))
+
+    def test_invalid_library_note_is_dropped_and_absent_library_is_unchanged(self):
+        good = self.item("lib:good", kind="context-hint", anchors={}, evidence=[])
+        bad = self.item("lib:bad", kind="context-hint", anchors={}, text="bad\u001b", evidence=[])
+        self.recall_fixture([self.item("m-own")], budget=200, library=[bad, good])
+        for args in (("recall", "C-001", "--json"), ("context", "C-001", "--recall", "--json")):
+            data = json.loads(self.cli(*args).stdout)
+            data = data.get("memory", data)
+            self.assertEqual([item["id"] for item in data["items"]], ["m-own", "lib:good"])
+            self.assertEqual(data["dropped"], [{"id": "lib:bad", "reason": "unsafe text controls"}])
+        self.script(recall={"response": {"items": [self.item("m-own")]}})
+        without = self.cli("recall", "C-001").stdout
+        self.script(recall={"response": {"items": [self.item("m-own")], "library": []}})
+        self.assertEqual(self.cli("recall", "C-001").stdout, without)
+
+    def test_library_obeys_item_validation_and_worker_place_limit(self):
+        own = [self.item(f"m-{i}", evidence=[]) for i in range(8)]
+        library = [self.item(f"lib:{i}", kind="context-hint", anchors={}, evidence=[]) for i in range(2)]
+        self.recall_fixture(own, budget=1000, library=library)
+        out = self.cli("recall", "C-001", "--pack", "worker").stdout
+        self.assertIn("[m-5", out)
+        self.assertNotIn("[m-6", out)
+        self.assertNotIn("[m-7", out)
+        self.assertLess(out.index("[m-5"), out.index("[lib:0"))
+        self.assertIn("[lib:1", out)
+        invalid = [self.item("lib:anchored", kind="context-hint"),
+                   self.item("lib:kind", anchors={})]
+        self.script(recall={"response": {"items": [], "library": invalid + library}})
+        data = json.loads(self.cli("recall", "C-001", "--json").stdout)
+        self.assertEqual(data["items"], [])
+        self.assertEqual([item["reason"] for item in data["dropped"]],
+                         ["library item has anchors", "invalid library kind"])
+
     def test_pack_prints_exactly_what_its_receipt_counts(self):
         self.recall_fixture([self.item("m-ok", text="🌱 e\u0301\r\n\r# Current needs",
                                        evidence=["event-long-0123456789", "event-2"])])

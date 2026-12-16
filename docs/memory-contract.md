@@ -223,6 +223,15 @@ Response:
     "last_confirmed": "2026-11-30",
     "estimated_tokens": 64
   }],
+  "library": [{
+    "id": "lib:rounding",
+    "kind": "context-hint",
+    "text": "Check rounding boundaries. docs/knowledge/rounding.md",
+    "evidence": [],
+    "score": 0.8,
+    "status": "active",
+    "estimated_tokens": 40
+  }],
   "retrieve_hints": [{"path": "docs/billing.md", "section": "rounding", "score": 0.9, "reason": "…"}],
   "related_paths": [{"path": "tests/test_invoice.py", "score": 0.7, "reason": "co-changed in 6 of 7 changes"}],
   "provider": {"name": "owm", "version": "0.1.0", "index_head": "…"}
@@ -230,6 +239,10 @@ Response:
 ```
 
 `status` is one of `active | stale | contested | pointer`.
+`library` is optional: a provider may return up to two best-first general
+knowledge items, with `lib:` IDs, kind `context-hint` and no anchors. They use
+the same item validation as project memory. A provider without a library can
+omit the field; recall then behaves exactly as before.
 
 OW validates the response before fitting it:
 
@@ -239,6 +252,10 @@ OW validates the response before fitting it:
   candidate charge uses the larger of the provider estimate and
   `ceil(text UTF-8 bytes / 3) + 16` per accepted item. JSON transport size is not
   rendered size and cannot tell OW what a consumer displays.
+- OW reserves budget and any worker-pack places for fitting library items first,
+  then fits project items in provider order. It displays the selected project
+  items first and the library items last under the same non-binding heading.
+  JSON and `recall.served` likewise list the emitted items in display order.
 - `ow recall --pack worker` is text-only. OW keeps whole items in provider order,
   skipping items that cannot fit: at most eight (proposed), 6,000 Unicode code
   points and the configured token budget. It quotes each text line under

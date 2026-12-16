@@ -579,10 +579,18 @@ def validate_recall(project, response, request, linked, retrieve, snapshot, surf
     files = visible(snapshot, project["root"])
     directories = {"/".join(path.split("/")[:i]) for path in files for i in range(1, path.count("/") + 1)}
     retired = {k for k, n in project["needs"].items() if n["meta"].get("currency") == "retired"}
-    items, dropped, seen = [], [], set()
+    items, library, dropped, seen = [], [], [], set()
     raw = response.get("items") if isinstance(response.get("items"), list) else []
-    for item in raw:
+    raw_library = response.get("library") if isinstance(response.get("library"), list) else []
+    for item, is_library in [(item, False) for item in raw] + [(item, True) for item in raw_library[:2]]:
         reason = item_problem(item, files, directories, project, retired, linked)
+        if reason is None and is_library:
+            if not item["id"].startswith("lib:") or len(item["id"]) == 4:
+                reason = "invalid library id"
+            elif item["kind"] != "context-hint":
+                reason = "invalid library kind"
+            elif any(item.get("anchors", {}).get(key) for key in ("paths", "needs", "changes")):
+                reason = "library item has anchors"
         if reason is None and item["id"] in seen:
             reason = "duplicate"
         if reason:
@@ -595,26 +603,27 @@ def validate_recall(project, response, request, linked, retrieve, snapshot, surf
         if "anchors" in item:
             safe["anchors"] = {key: item["anchors"][key] for key in ("paths", "needs", "changes")
                                if key in item["anchors"]}
-        items.append({**safe, "estimated_tokens": item.get("estimated_tokens", 0)})
+        (library if is_library else items).append({**safe, "estimated_tokens": item.get("estimated_tokens", 0)})
 
     hints, related = recall_extras(response, files, retrieve)
     budget = request["budget_tokens"]
     text, footprint = "", {}
     if surface.endswith("-json"):
-        selected, spent = [], 0
-        for item in items:
+        chosen, spent = [], 0
+        for item in library + items:
             cost = candidate_cost(item)
             if spent + cost > budget:
                 dropped.append({"id": item["id"], "reason": "over budget"})
                 continue
-            selected.append(item)
+            chosen.append(item)
             spent += cost
+        selected = [item for item in items + library if item in chosen]
         for index, entry in enumerate(retrieve):
             if entry["path"] in hints:
                 retrieve[index] = annotation(entry, hints[entry["path"]])
         prioritize(retrieve)
     else:
-        selected, text, footprint = pack_text(items, budget, surface, request["files"], retrieve=retrieve,
+        selected, text, footprint = pack_text(items, budget, surface, request["files"], library=library, retrieve=retrieve,
                                                hints=hints, related=related, withheld=len(dropped))
         spent = sum(candidate_cost(item) for item in selected)
     provider = response.get("provider") if isinstance(response.get("provider"), dict) else {}
@@ -622,7 +631,7 @@ def validate_recall(project, response, request, linked, retrieve, snapshot, surf
             "provider": {key: provider[key] for key in ("name", "version", "index_head")
                          if key in provider and (provider[key] is None or inline(provider[key]))},
             "budget_tokens": budget, "estimated_tokens": spent, "note": NOTE}
-    return RecallDisplay(data, text), len(items), footprint
+    return RecallDisplay(data, text), len(items) + len(library), footprint
 
 
 def recall_extras(response, files, retrieve):

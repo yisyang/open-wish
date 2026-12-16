@@ -83,7 +83,7 @@ def manifest_delta(entry, updated):
     return max(0, len(after.encode("utf-8")) - len(before.encode("utf-8"))), max(0, len(after) - len(before))
 
 
-def pack_text(items, budget, surface, files, *, retrieve, hints, related, withheld):
+def pack_text(items, budget, surface, files, *, library=(), retrieve, hints, related, withheld):
     worker, context = surface == "worker", surface == "context-text"
     block = TextBudget(budget, WORKER_CHARS if worker else float("inf"), context)
     heading = f"{HEADING}\n{WORKER_WARNING}" if worker else f"{HEADING}\n{NOTE}\n"
@@ -91,16 +91,19 @@ def pack_text(items, budget, surface, files, *, retrieve, hints, related, withhe
     if not block.append(heading):
         return empty
 
-    selected, spent, task_paths = [], 0, set(files)
-    for item in items:
+    chosen, spent, task_paths = [], 0, set(files)
+    for item in list(library) + items:
         cost = candidate_cost(item)
         if spent + cost > budget:
             continue
-        if block.append("\n" + item_text(item, task_paths, worker)):
-            selected.append(item)
+        rendered = "\n" + item_text(item, task_paths, worker)
+        if block.charge(len(rendered.encode("utf-8")), len(rendered)):
+            chosen.append(item)
             spent += cost
-            if worker and len(selected) == WORKER_ITEMS:
+            if worker and len(chosen) == WORKER_ITEMS:
                 break
+    selected = [item for item in items + list(library) if item in chosen]
+    block.parts.extend("\n" + item_text(item, task_paths, worker) for item in selected)
     if not selected:
         if worker or not block.append("\nNo memory recalled for this selection."):
             return empty
