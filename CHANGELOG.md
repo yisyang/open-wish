@@ -22,6 +22,8 @@ Guidance learned from coordinated rounds, and lessons that keep their history wh
 - The artifact reference named three different schema versions; two evals shared an ID.
 - The guidance limit rises from 13,100 to 14,600 words (largest file 2,400 to 2,600).
 - Five new evals (41-45) with small seeded projects, so an agent has to find the facts itself.
+  In two runs each on Codex, answers met 60 of 64 assertions with these guides and 36 of 64
+  with rc17's. The assertions were written for these rules; ten older evals showed no loss.
 
 ## v1.0.0rc17
 

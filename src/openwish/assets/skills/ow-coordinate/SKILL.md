@@ -69,9 +69,9 @@ integration and a record, never authority.
      which costly part is a want.
 5. **Integrate one change at a time** on an integration branch; changes that overlap
    only in generated or data files may go together, regenerated and checked once,
-   with a failure traced to its change. Reconcile with the current target, rerun
-   affected checks, commit component revisions and their pins, record or refresh
-   each review (`ow-review`), then publish; it is ready to
+   with a failure traced to its change. Reconcile with the current target and rerun
+   affected checks. Then, in this order: commit component revisions and their pins,
+   record or refresh each review (`ow-review`), publish. It is ready to
    release once its CI passes. Never merge the target into a worker's branch. Hold
    effects that could disturb running checks (deploys, restarts, large transfers on
    a shared host) until those checks finish.
