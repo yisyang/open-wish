@@ -23,8 +23,9 @@ change that covers the ask.
    the code. If finishing would require inventing product policy, resolve that
    first (Task sizing in `ow-plan`). Run `ow task C-001/T-001 in-progress`.
    **Compare the task with the code before building.** If it names something that is not
-   there, breaks a need, or a clearly smaller design gives the same result, object with
-   file, line and your design before writing it. Ready
+   there, breaks a need, or a clearly smaller design gives the same result, do not build
+   it as written. In a coordinated round, object to the coordinator with file, line and
+   your design; alone, correct the task (Reconcile the plan in `ow-plan`). Ready
    investigations in other changes are planning: take them too, within the
    in-flight limit of Discover ahead of delivery in `ow-plan`. Each ends with
    findings in their retained home, or `blocked` with its question.
@@ -75,6 +76,7 @@ diff yourself; a summary repeats its author's assumption. Ask in this order:
 
 Write the cause and what supports it before the next edit. With a known cause and
 unchanged intent, go on. A design cause goes to Reconcile the plan in `ow-plan`; a cause
-met before gets a prevention (Learn from the round in `ow-coordinate`), not another patch.
+met before gets a prevention, not another patch: in a round through Learn from the round
+in `ow-coordinate`, otherwise as a recurring lesson (`ow-review` step 7).
 
 Lead updates with **need → outcome → evidence**; task IDs support, not replace, that.

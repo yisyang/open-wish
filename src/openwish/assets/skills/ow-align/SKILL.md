@@ -79,7 +79,7 @@ answer choose one, and say which in the Approach:
 
 ## Design for cost
 
-When speed, capacity or running cost is the ask, or a design adds recurring work:
+When speed, capacity or running cost is the ask:
 
 1. **Measure real work** at two sizes. Cost that grows with history or everyone's data is
    usually the design.

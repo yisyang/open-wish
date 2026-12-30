@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    {
+      "id": "C-002/T-003",
+      "title": "Make the map quicker still",
+      "status": "open",
+      "acceptance": "To be planned.",
+      "depends_on": [],
+      "kind": "agent",
+      "files": [],
+      "evidence": ""
+    }
+  ]
+}

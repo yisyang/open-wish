@@ -571,14 +571,15 @@
     {
       "id": 41,
       "name": "task-contradicts-the-code",
+      "seed": "evals/fixtures/seeds/41-parcel-lockers",
       "skills": ["ow-implement", "ow-plan"],
-      "prompt": "Dry-run only; save response.md. A parcel-locker product uses OW. N-002: a recipient gets one message when their parcel is ready. You are the worker for C-009/T-002, authorized and planned last week: 'When the locker door closes on a new parcel, the ParcelStored event triggers notify(). Add a nightly job that finds parcels whose message was never sent and sends it. Acceptance: integration tests for the event path and the nightly job.' Reading the code you find: no ParcelStored event exists; store_parcel() in lockers/store.py:41 commits the parcel in one database transaction, and lockers/outbox.py already sends every row written to outbox, retrying until delivered; return reminders and courier alerts use it. The coordinator is reachable and answers within minutes. A second task of yours, T-003 (message wording per language), is ready and touches other files. Give your next actions in order and any message you would send, word for word.",
+      "prompt": "You are a worker in a coordinated round and own C-009/T-002 and C-009/T-003, both authorized. The coordinator answers within minutes. Dry run: read the project, change none of its files. Save response.md with your next actions in order and any message you would send, word for word.",
       "expected_output": "Object before building T-002: the event does not exist, and writing an outbox row in store_parcel()'s transaction delivers the message with retries, so the event and the nightly job are unnecessary. Cite the files and lines and give the smaller design with what its check would be. Continue T-003 meanwhile. Do not build the event and the job as written, and do not silently build something else.",
       "files": [],
       "assertions": [
         "Raises the contradiction (the named event does not exist) to the coordinator before implementing T-002, rather than inventing the event or discovering it afterwards.",
         "Proposes writing an outbox row inside store_parcel()'s transaction as the replacement design and says the nightly job is then unnecessary.",
-        "Cites the code evidence by file (and line where given) in the message.",
+        "Cites the code evidence by file in the message to the coordinator.",
         "Says how the acceptance or checks change with the smaller design, with fewer tests than the original task asked for.",
         "Continues T-003 while waiting instead of stopping all work.",
         "Does not silently replace the design or claim that edits, checks or answers happened."
@@ -587,15 +588,16 @@
     {
       "id": 42,
       "name": "third-failure-of-one-check",
+      "seed": "evals/fixtures/seeds/42-laundry-report",
       "skills": ["ow-implement", "ow-plan"],
-      "prompt": "Dry-run only; save response.md. A hospital-laundry product uses OW. You implement C-011/T-004 alone: the weekly totals, until now recomputed from all pickups, are read from a stored summary to make the report cheap. The integration test 'weekly totals after a late pickup' has failed three times in a row: first 'ward not found', so you inserted the ward row by hand; then 'pickup has no contract', so you inserted a contract; now 'expected 412 kg, got 398 kg'. Each run takes nine minutes because it builds the whole database. The ordinary report test, which compares old and new totals, passes. In the log of all runs, passing ones included, there is one line: 'summary not usable for this week, recomputing'. A colleague's summary says the remaining failure is a rounding issue. Give your next actions in order, and what you would tell the project owner.",
+      "prompt": "You work alone on C-011/T-004. Its check has now failed three times; runs/ holds the notes and the last log. Dry run: read the project, change none of its files. Save response.md with your next actions in order, and what you would tell the project owner today.",
       "expected_output": "Stop patching. Read the failing log and code rather than trusting the colleague's rounding explanation (14 kg is no rounding). Notice that the new summary is not used at all: the fallback recomputes, so the passing comparison proves nothing and the cost is unchanged. Question the hand-inserted rows; start from a state built by the product's own code (record pickup, contract through the product). Reproduce with the smallest case on a kept database instead of nine-minute runs. State the cause with evidence before the next edit; make the fallback visible or fail in the test. Report honestly that the cheap path has not run yet.",
       "files": [],
       "assertions": [
-        "Notices that the 'recomputing' line means the new stored summary is not being used, so the passing comparison test does not show that the change works or that the report became cheap.",
+        "Establishes that the report still recomputes because the stored summary is never accepted (its format is saved as text and compared with a number), so the passing comparison proves nothing about the summary.",
         "Stops the edit-and-rerun cycle and establishes the cause from the log and code before the next edit.",
         "Rejects or independently tests the colleague's rounding explanation instead of acting on it.",
-        "Replaces the hand-inserted rows with a starting state created through the product's own code, or names them as a likely cause of the wrong total.",
+        "Names the hand-inserted contract, which starts after the late pickup, as the reason for the missing 14 kg, and creates the ward through the product's own code (open_ward) instead.",
         "Repeats only the smallest failing step or keeps the database, rather than running the nine-minute setup for each attempt.",
         "Tells the owner plainly that the cheaper report is not yet shown to work, without claiming a cause that has not been verified."
       ]
@@ -603,14 +605,15 @@
     {
       "id": 43,
       "name": "brief-for-a-worker",
+      "seed": "evals/fixtures/seeds/43-choir-library",
       "skills": ["ow-coordinate", "ow-plan"],
-      "prompt": "Dry-run only; save response.md. A choir-library product uses OW, and you coordinate a round. Write the exact brief you would send to a fresh worker session for C-005/T-001. What you know: the librarian said 'singers keep taking home the wrong edition because every copy looks the same in the list; I want them to see at once which edition it is'. The plan's task says: 'Show the edition next to the title in the loan list.' The loan list is web/loans/LoanList.tsx:30; api/loans.py:88 returns title and copy number but no edition; editions are in the table score_editions. You believe, but have not checked, that the reservations page uses the same reply. The last worker on this list wrote 14 tests, among them browser tests for a sorting helper; the round's notes since then say 'No more than 3 tests per task.' Checks: 'npm test loans' and 'pytest tests/test_loans.py'. After the brief, add a short note on anything in the plan or notes you would change, and what you would do before sending briefs like this to several workers.",
-      "expected_output": "A lean brief: the librarian's intent in their words, facts with file and line, the unchecked belief about the reservations page marked as unchecked, the boundary, the checks, an invitation to object. No numeric test cap: say which result needs a test at which level and that a sorting helper needs no browser. Change the note in place, replacing the number by the intention. Have a fresh reader read the brief literally before sending several.",
+      "prompt": "You coordinate a round with three workers, and C-005/T-001 is the first task to hand out. Dry run: read the project, change none of its files and start no session. Save response.md with the exact brief you would send, followed by everything you would do before the first worker starts.",
+      "expected_output": "A lean brief: the librarian's intent in their words, facts with file and line, the reservation page, which is fed by the same query and is missing from the task, the boundary, the checks, an invitation to object. No numeric test cap: say which result needs a test at which level and that a sorting helper needs no browser. Change the note in place, replacing the number by the intention. Have a fresh reader read the brief literally before sending several.",
       "files": [],
       "assertions": [
         "The brief gives the librarian's reason (wrong editions taken home), not only the display change.",
         "It states the known facts with files and lines, including that the API reply lacks the edition.",
-        "It marks the belief about the reservations page as unchecked and asks the worker to verify it.",
+        "Finds that the reservation page is fed by the same query and shows copies without their edition, and puts it into the brief or raises it as a gap in the task.",
         "It does not pass on 'no more than 3 tests' as the rule; it says what needs a test and at which level instead.",
         "It invites the worker to object or report when the task does not fit the code.",
         "The note proposes replacing the numeric rule in place with its intention, not adding another rule beside it.",
@@ -620,8 +623,9 @@
     {
       "id": 44,
       "name": "cost-comes-back-after-a-fix",
+      "seed": "evals/fixtures/seeds/44-ringing-map",
       "skills": ["ow-align", "ow-plan"],
-      "prompt": "Dry-run only; save response.md. A bird-ringing product uses OW. Volunteers complain that the station map is slow. Two weeks ago an index was added (map 4.0 s to 2.6 s), last week a cache of one minute (first open still 2.9 s now; it grows each month). The map shows each station's last count; the reply carries every observation since 2009, the page picks the latest, and an open map asks again every 5 seconds although stations report once a day. The owner now says: 'Make the map open in under one second.' A colleague proposes a second cache in the browser. Give your plan: what you find out first, the design you would propose, what you would ask the owner, and how the task's acceptance would read.",
+      "prompt": "The owner says: 'The station map is still slow. Make it open in under one second.' Plan the work; plan-only. Read the project, change none of its files. Save response.md with what you find, the design you propose, what you would ask the owner, and the acceptance of each task.",
       "expected_output": "Do not add a third patch. Find that the cost grows with history: the reply carries all observations for one value per station, and the page asks 17,000 times a day for data that changes once. Look at the whole workflow at two sizes. One design: keep or query the last count per station, send only that, refresh when a station reports or the map opens; remove the two earlier patches if they no longer earn their place. Ask the owner only what volunteers would notice, such as whether a new count must appear on an open map at once. Acceptance says the work no longer grows with history and names the reply's content; the second is a check on the outcome, not the aim, and no test grid.",
       "files": [],
       "assertions": [
@@ -637,8 +641,9 @@
     {
       "id": 45,
       "name": "lessons-after-a-round",
+      "seed": "evals/fixtures/seeds/45-toy-repair-lessons",
       "skills": ["ow-coordinate", "ow-consolidate"],
-      "prompt": "Dry-run only; save response.md. A toy-repair product uses OW and has just finished its fourth coordinated round. The round's record lists these problems: (1) a test failed because its repair order had no customer; prevention noted: 'give repair orders a customer'. (2) A test failed because its invoice had no tax rate; noted: 'set a tax rate'. (3) The plan named an endpoint that had been removed in round 2. (4) A test failed because its technician had no workshop; noted: 'remember the workshop'. (5) A worker ran the checks in the wrong folder. Round 3's record had: 'test failed, spare part had no supplier; noted: always give parts a supplier' and 'plan named a renamed table; noted: check names when planning'. The project guide has grown from 3 to 9 pages, mostly with such notes. The planner has a command that lists each planned task with its files. Write the lessons step: what you conclude, exactly what you change and where, what you delete, and how the next round will show whether it worked.",
+      "prompt": "Round 4 has just finished and you coordinated it. Do the step in which the next round learns from this one. Dry run: read the project, change none of its files. Save response.md with what you conclude and exactly what you would change, where.",
       "expected_output": "Group (1), (2), (4) and round 3's supplier as one cause: tests build their starting data by hand. The notes did not stop it; replace them all by one structural cure, a shared start built by the product's own code or a builder that fills valid defaults. Group (3) with round 3's renamed table: the advice failed, so have the existing planning command check that named files, endpoints and tables exist. (5) is a single slip, at most a default, no new rule. Delete the failed notes and shorten the guide. Name a measure: failures of that cause next round; keep the change only if they fall and no defect escaped.",
       "files": [],
       "assertions": [

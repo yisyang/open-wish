@@ -1,0 +1,16 @@
+{
+  "round": 3,
+  "hours": 14,
+  "testRuns": 61,
+  "testFailures": 19,
+  "issues": [
+    {
+      "issue": "The parts test failed: the spare part had no supplier.",
+      "prevention": "Guide: always give parts a supplier."
+    },
+    {
+      "issue": "The plan for the parts list named the table `part_stock`, which round 2 had renamed.",
+      "prevention": "Guide: check names when planning."
+    }
+  ]
+}

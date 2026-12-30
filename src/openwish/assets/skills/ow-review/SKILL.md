@@ -98,8 +98,9 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
 
 Whoever wrote a plan, design or brief repeats their own assumptions when checking it. A
 **fresh reader** is a new session that wrote none of it. Use one where a wrong direction
-is costly to learn late: a plan or design with a commitment point, a coordinated round's
-instructions before they are sent, and a round that runs for hours.
+is costly to learn late: a commitment that other work builds on or that cannot be
+cheaply undone, a coordinated round's instructions before they are sent, and a round that
+runs for hours.
 
 - **Give** it the human's own words, the text exactly as its receiver gets it, and the
   repository; leave out your reasons, doubts and expected findings.

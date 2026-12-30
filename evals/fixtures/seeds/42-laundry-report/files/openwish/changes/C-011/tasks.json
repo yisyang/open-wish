@@ -1,0 +1,17 @@
+{
+  "tasks": [
+    {
+      "id": "C-011/T-004",
+      "title": "Read weekly totals from the summary",
+      "status": "open",
+      "acceptance": "The weekly report reads the stored summary, and its totals equal the sum of the pickups, also after a late pickup.",
+      "depends_on": [],
+      "kind": "agent",
+      "files": [
+        "laundry/report.py",
+        "tests/test_weekly.py"
+      ],
+      "evidence": ""
+    }
+  ]
+}

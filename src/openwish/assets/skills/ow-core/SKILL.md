@@ -180,12 +180,11 @@ read the owning section when a step calls for it.
 | Task sizing, Commit progressively, Discover ahead of delivery, Plan a candidate, Promote direct work, Reconcile the plan, Strategic verification | `ow-plan` |
 | Leave nothing temporary, Diagnose before retrying | `ow-implement` |
 | Need assessment, Fresh reader, Safe to forget, Blocking findings | `ow-review` |
-| Writing instructions, coordinated rounds, learning from them | `ow-coordinate` |
 | Disposal, compaction, size targets | `ow-consolidate` |
 | Delegated acceptance | `ow-fast-forward` |
 | Adoption for an existing or new product | `ow-onboard` |
 | Readiness of a sequence: horizon, pre-mortem, discovery queue | `ow-assess` |
-| Coordinated rounds: round record, workers, loops and stalls, integration, learning, close-out | `ow-coordinate` |
+| Writing instructions; coordinated rounds: round record, workers, loops and stalls, integration, learning, close-out | `ow-coordinate` |
 
 `artifacts.md` beside this skill documents file formats and commands; read it when
 writing or repairing a record.

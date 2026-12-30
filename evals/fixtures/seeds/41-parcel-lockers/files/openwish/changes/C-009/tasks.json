@@ -1,0 +1,29 @@
+{
+  "tasks": [
+    {
+      "id": "C-009/T-002",
+      "title": "Send the ready message",
+      "status": "open",
+      "acceptance": "When the door closes on a new parcel, the ParcelStored event triggers notify(). A nightly job sends messages that were never sent. Integration tests cover the event path and the nightly job.",
+      "depends_on": [],
+      "kind": "agent",
+      "files": [
+        "lockers/events.py",
+        "lockers/jobs.py"
+      ],
+      "evidence": ""
+    },
+    {
+      "id": "C-009/T-003",
+      "title": "Word the ready message per language",
+      "status": "open",
+      "acceptance": "The ready message exists in German, French and Italian and names the locker and the pickup code.",
+      "depends_on": [],
+      "kind": "agent",
+      "files": [
+        "lockers/wording.py"
+      ],
+      "evidence": ""
+    }
+  ]
+}

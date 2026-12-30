@@ -30,8 +30,9 @@ Load `ow-core`, then read `openwish/policy.md` and the affected source and tests
    seen. Open the files the plan rests on: trace each value from where it is written to
    where it is read, and every caller, trigger and link of what changes; check that
    each figure a screen promises exists in every case it is shown for. Repair the plan,
-   or add an investigation (Discover ahead of delivery below). A plan with a commitment
-   point also gets a fresh reader (`ow-review`).
+   or add an investigation (Discover ahead of delivery below). A plan whose commitment
+   other work builds on, or that cannot be cheaply undone, also gets a fresh reader
+   (`ow-review`) where a second session is available.
 6. **Stop or continue.** Plan-only requests present the increments, approach, tasks
    and open questions, then stop. Otherwise, if authority or a consequential choice
    is missing, ask once (Commit progressively below). A question holds only the
@@ -231,13 +232,14 @@ goals.
   `ow-align`), keep only the quote check. Reviews cite its passing run instead of
   recomputing by hand.
 - **Fix the bar when planning.** Each task's acceptance names the checks that settle
-  it, with commands. Efficiency is stated as the least total work for the same result; a
-  number is a bar only where passing it does harm, and names that harm. Reviews judge against them (Blocking findings in `ow-review`). Acceptance never
-  asks for repeated runs or case grids.
+  it, with commands. Efficiency is stated as the least total work for the same result. A
+  number is a bar only when a need or the human sets it, or when exceeding it does harm;
+  name the harm. Reviews judge against them (Blocking findings in `ow-review`).
+  Acceptance never asks for repeated runs or case grids.
 - Keep routine verification under five minutes and name any slower checks needed.
   A change that edits code deletes or merges the tests there that protect no
   credible failure.
 - Iterate on layout against a fixture page that renders the real components over
   in-memory data, and run the slower end-to-end check last. Split a check whose
-  single run exceeds the routine budget so its parts run in parallel, and set
-  state directly where the test does not exist to prove the path to it.
+  single run exceeds the routine budget so its parts run in parallel, and begin at
+  a ready state (above) where the test does not exist to prove the path to it.

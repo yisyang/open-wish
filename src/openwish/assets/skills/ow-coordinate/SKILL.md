@@ -84,7 +84,8 @@ integration and a record, never authority.
    measure it should move; the next round keeps it only if that moved and no defect
    escaped. No lesson weakens the quality bar, reviews, needed checks or these measures;
    a project policy may reserve lessons for the human. With memory on, note it as a
-   `round-lesson`, and earlier ones' verdicts (`--refers`).
+   `round-lesson`, and earlier ones' verdicts (`--refers`); a lesson a newer one now says is
+   rated `merged --into` it, never `wrong`.
 7. **Report and close out.** Report each change as in `ow-review` step 7, choices
    made on the human's behalf first, then the round's lessons. Closed changes wait
    for the human's response (Dispose closed changes in `ow-consolidate`). Once integrated work is published,
@@ -95,8 +96,7 @@ integration and a record, never authority.
 
 ## Writing instructions
 
-For briefs, task acceptance, project rules and lessons. A clear brief that invites
-objections does more than a stronger model.
+For briefs, task acceptance, project rules and lessons.
 
 - **Give** the intent and why, the facts with file and line, the boundary, and what you
   did not check. Leave out what the receiver already has and steps they would choose well.

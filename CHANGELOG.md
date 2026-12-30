@@ -19,8 +19,8 @@ Guidance learned from coordinated rounds, and lessons that keep their history wh
   It used to be rated `wrong`, which kept a recurring lesson from ever being proposed for
   promotion. Needs a provider that knows the verdict (owm after 0.2.5).
 - The artifact reference named three different schema versions; two evals shared an ID.
-- The guidance limit rises from 13,100 to 14,600 words (largest file 2,400 to 2,600),
-  checked by running old and new guides on the same scenarios.
+- The guidance limit rises from 13,100 to 14,600 words (largest file 2,400 to 2,600).
+- Five new evals (41-45) with small seeded projects, so an agent has to find the facts itself.
 
 ## v1.0.0rc17
 

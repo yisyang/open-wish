@@ -1,0 +1,28 @@
+{
+  "round": 4,
+  "hours": 17,
+  "testRuns": 74,
+  "testFailures": 26,
+  "issues": [
+    {
+      "issue": "The ready-date test failed: its repair order had no customer.",
+      "prevention": "Guide: give repair orders a customer."
+    },
+    {
+      "issue": "The invoice test failed: no tax rate was set.",
+      "prevention": "Guide: set a tax rate."
+    },
+    {
+      "issue": "C-012 was planned on `GET /toys/broken`, which was removed in round 2. A worker lost two hours.",
+      "prevention": ""
+    },
+    {
+      "issue": "The assignment test failed: its technician had no workshop.",
+      "prevention": "Guide: remember the workshop."
+    },
+    {
+      "issue": "A worker ran the checks in the wrong folder and saw no tests.",
+      "prevention": ""
+    }
+  ]
+}
