@@ -58,6 +58,8 @@ cover/
 
 # Django stuff:
 *.log
+# Scenario projects are test data, whatever their file names.
+!evals/fixtures/**/*.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal

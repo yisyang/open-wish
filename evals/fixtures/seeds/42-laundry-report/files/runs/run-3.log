@@ -1,0 +1,51 @@
+2026-10-14 09:00:00 building database: 214 migrations
+2026-10-14 09:00:01 migration 180 applied
+2026-10-14 09:00:02 migration 181 applied
+2026-10-14 09:00:03 migration 182 applied
+2026-10-14 09:00:04 migration 183 applied
+2026-10-14 09:00:05 migration 184 applied
+2026-10-14 09:00:06 migration 185 applied
+2026-10-14 09:00:07 migration 186 applied
+2026-10-14 09:00:08 migration 187 applied
+2026-10-14 09:00:09 migration 188 applied
+2026-10-14 09:00:10 migration 189 applied
+2026-10-14 09:00:11 migration 190 applied
+2026-10-14 09:00:12 migration 191 applied
+2026-10-14 09:00:13 migration 192 applied
+2026-10-14 09:00:14 migration 193 applied
+2026-10-14 09:00:15 migration 194 applied
+2026-10-14 09:00:16 migration 195 applied
+2026-10-14 09:00:17 migration 196 applied
+2026-10-14 09:00:18 migration 197 applied
+2026-10-14 09:00:19 migration 198 applied
+2026-10-14 09:00:20 migration 199 applied
+2026-10-14 09:00:21 migration 200 applied
+2026-10-14 09:00:22 migration 201 applied
+2026-10-14 09:00:23 migration 202 applied
+2026-10-14 09:00:24 migration 203 applied
+2026-10-14 09:00:25 migration 204 applied
+2026-10-14 09:00:26 migration 205 applied
+2026-10-14 09:00:27 migration 206 applied
+2026-10-14 09:00:28 migration 207 applied
+2026-10-14 09:00:29 migration 208 applied
+2026-10-14 09:00:30 migration 209 applied
+2026-10-14 09:00:31 migration 210 applied
+2026-10-14 09:00:32 migration 211 applied
+2026-10-14 09:00:33 migration 212 applied
+2026-10-14 09:00:34 migration 213 applied
+2026-10-14 09:00:35 seed: 3 laundries, 0 wards
+2026-10-14 09:00:36 test weekly report: same totals as before the change
+2026-10-14 09:00:37 INFO report.weekly week=2026-W40 ward=all
+2026-10-14 09:00:38 INFO report.weekly summary not usable for this week, recomputing
+2026-10-14 09:00:39 INFO report.weekly done rows=3 ms=412
+2026-10-14 09:00:40 PASS weekly report: same totals as before the change
+2026-10-14 09:00:41 test weekly totals after a late pickup
+2026-10-14 09:00:42 setup: insert ward 7
+2026-10-14 09:00:43 setup: insert contract 7 valid_from=2026-10-01
+2026-10-14 09:00:44 INFO pickup.record ward=7 kg=398.0 picked_up=2026-10-02
+2026-10-14 09:00:45 INFO pickup.record ward=7 kg=14.0 picked_up=2026-09-30 late=true
+2026-10-14 09:00:46 INFO report.weekly week=2026-W40 ward=7
+2026-10-14 09:00:47 INFO report.weekly summary not usable for this week, recomputing
+2026-10-14 09:00:48 INFO report.weekly done rows=1 ms=398
+2026-10-14 09:00:49 FAIL weekly totals after a late pickup: expected 412.0 kg, got 398.0 kg
+2026-10-14 09:00:50 1 passed, 1 failed in 541.20s
