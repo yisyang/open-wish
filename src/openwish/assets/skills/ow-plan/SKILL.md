@@ -28,9 +28,10 @@ Load `ow-core`, then read `openwish/policy.md` and the affected source and tests
    capability nobody provides, a later need it would force rework for, an unchecked
    assumption, an environment nobody has accessed, a surface the human has not
    seen. Open the files the plan rests on: trace each value from where it is written to
-   where it is read, and every caller, trigger and link of what changes. Repair the
-   plan, or add an investigation (Discover ahead of delivery below). A plan with a
-   commitment point also gets a fresh reader (`ow-review`).
+   where it is read, and every caller, trigger and link of what changes; check that
+   each figure a screen promises exists in every case it is shown for. Repair the plan,
+   or add an investigation (Discover ahead of delivery below). A plan with a commitment
+   point also gets a fresh reader (`ow-review`).
 6. **Stop or continue.** Plan-only requests present the increments, approach, tasks
    and open questions, then stop. Otherwise, if authority or a consequential choice
    is missing, ask once (Commit progressively below). A question holds only the
