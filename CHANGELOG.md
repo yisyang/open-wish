@@ -2,7 +2,7 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
-## Unreleased
+## v1.0.0rc18
 
 Guidance learned from coordinated rounds, and lessons that keep their history when merged.
 
@@ -17,7 +17,8 @@ Guidance learned from coordinated rounds, and lessons that keep their history wh
   needs a design or a check.
 - `ow memory feedback ID merged --into NEWER` archives a lesson that a newer one now says.
   It used to be rated `wrong`, which kept a recurring lesson from ever being proposed for
-  promotion. Needs a provider that knows the verdict (owm after 0.2.5).
+  promotion. Needs a provider that knows the verdict (owm 0.2.6 or later).
+- Recall shows notes from a library shared between projects, when the provider has one.
 - The artifact reference named three different schema versions; two evals shared an ID.
 - The guidance limit rises from 13,100 to 14,600 words (largest file 2,400 to 2,600).
 - Five new evals (41-45) with small seeded projects, so an agent has to find the facts itself.

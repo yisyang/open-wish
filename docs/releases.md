@@ -90,8 +90,9 @@ the matching SemVer `MAJOR.MINOR.PATCH-rc.N` as `__version__`, which stamps inst
 skills; `scripts/check_release.py` accepts only that pair. SemVer orders `1.0.0-rc.1`
 below `1.0.0`, so `ow init` upgrades candidate installations to the final release
 instead of treating them as the same version. Tag the candidate `v1.0.0rc1`; the tag
-push publishes it to TestPyPI. Do not publish a stable GitHub release for a candidate:
-PyPI receives only final versions.
+push publishes it to TestPyPI. Publishing its GitHub release without the pre-release mark
+puts it on PyPI too, where installers take it only when asked for pre-releases
+(`uv tool install openwish --prerelease allow`).
 
 ## Each production release
 
