@@ -4,8 +4,8 @@ from pathlib import Path
 import unittest
 
 SKILLS = Path(__file__).resolve().parents[1] / "src/openwish/assets/skills"
-TOTAL_WORDS = 13_100
-LARGEST_FILE_WORDS = 2_400
+TOTAL_WORDS = 14_600
+LARGEST_FILE_WORDS = 2_600
 PRESET_WORDS = 400  # only projects that select a preset read it
 
 

@@ -57,6 +57,7 @@ finding connects **observation → consequence → improvement → verification*
 | Do tests check intent? | Small, fast checks of outcomes and invariants | Snapshots of incidental output, private-call assertions |
 | Does complexity earn its cost? | Boundaries serve current behavior | Speculative frameworks, layers, arbitrary file splits |
 | Will deleting the change lose understanding? | Code, tests and nearby rationale explain the behavior | The change's plan is the only map |
+| Is outside input given a meaning? | Each boundary decides what missing, empty, untrimmed and out-of-range values mean, start and end of a range included | A null or an absurd number that reaches a rule or a query |
 | Is running cost proportionate? | Idle work near zero; reads use snapshots, not writers' locks; payloads sized to the view; logs record changes | Fixed-interval full-state polling, locks on read paths, unbounded payloads, a log line per idle poll or tick |
 | Can dense rules be checked before they are wired? | Rule-heavy logic (money, scheduling, scoring) runs as pure functions whose tests replay the rule doc's worked examples | Rules first exercised through UI or database; worked examples nobody recomputed |
 
@@ -75,6 +76,21 @@ answer choose one, and say which in the Approach:
   investigation, before the commitment (Commit progressively in `ow-plan`).
 - **Record an affordable evolution path** when changing later is cheap: the
   migration or extension it would take, and why existing data survives it.
+
+## Design for cost
+
+When speed, capacity or running cost is the ask, or a design adds recurring work:
+
+1. **Measure real work** at two sizes. Cost that grows with history or everyone's data is
+   usually the design.
+2. **Follow the whole workflow** until everything is quiet: every call, write, timer, live
+   update and refetch, and what is done twice.
+3. **Hard need or flexible want?** Ask it of each costly part, such as exactness or
+   instant updates; the human decides what users would notice.
+4. **Remove before speeding up,** in one design whose first task tests its main
+   assumption. A new path that can fall back to the old one reports it; otherwise results
+   look right while the cost stays.
+5. **No third patch** for one cost: return to step 1.
 
 **Effects.** Prefer pure functions for decisions, validation, transformations and
 state transitions. Pass time, randomness, configuration and external results in

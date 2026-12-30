@@ -137,8 +137,8 @@ their predecessors pass review (or are accepted, if `successors_wait_for` is
   (linked and related needs in full, the others by title and outcome); intake,
   alignment, planning and a change's review read every need. Read a large doc by
   section: `ow section docs/rules.md` lists them with sizes, and adding
-  `#opening-hours` prints one. Past about 200k tokens, hand off to a fresh
-  session with a short summary of state, evidence and next step. A session rarely
+  `#opening-hours` prints one. Past about 200k tokens, or the limit the
+  project's guide sets, hand off to a fresh session with a short summary of state, evidence and next step. A session rarely
   sees its own size, so whoever starts or resumes it checks first.
 
 ## Memory
@@ -176,10 +176,11 @@ read the owning section when a step calls for it.
 | Guidance | Owner |
 | --- | --- |
 | Right-size intent, Rule status, Right-size delivery, relationships | `ow-propose` |
-| Architecture rubric, Future constraints | `ow-align` |
+| Architecture rubric, Future constraints, Design for cost | `ow-align` |
 | Task sizing, Commit progressively, Discover ahead of delivery, Plan a candidate, Promote direct work, Reconcile the plan, Strategic verification | `ow-plan` |
-| Leave nothing temporary | `ow-implement` |
-| Need assessment, Safe to forget, Blocking findings | `ow-review` |
+| Leave nothing temporary, Diagnose before retrying | `ow-implement` |
+| Need assessment, Fresh reader, Safe to forget, Blocking findings | `ow-review` |
+| Writing instructions, coordinated rounds, learning from them | `ow-coordinate` |
 | Disposal, compaction, size targets | `ow-consolidate` |
 | Delegated acceptance | `ow-fast-forward` |
 | Adoption for an existing or new product | `ow-onboard` |

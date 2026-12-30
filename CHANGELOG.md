@@ -2,6 +2,26 @@
 
 Release notes for OpenWish, newest first. Update this file for every release.
 
+## Unreleased
+
+Guidance learned from coordinated rounds, and lessons that keep their history when merged.
+
+- **Fresh reader** (`ow-review`): a session that wrote none of it reads a plan, design or
+  brief before a wrong direction gets expensive.
+- **Design for cost** (`ow-align`), **Diagnose before retrying** (`ow-implement`) and
+  **Writing instructions** (`ow-coordinate`) are new; planning now traces what a plan rests
+  on, tests start from states the product builds, and efficiency is stated as a property,
+  not a number.
+- A coordinator may make small obvious edits itself; anyone may object to an instruction
+  with evidence; lessons are sorted by cause, and a cause that returned despite a note
+  needs a design or a check.
+- `ow memory feedback ID merged --into NEWER` archives a lesson that a newer one now says.
+  It used to be rated `wrong`, which kept a recurring lesson from ever being proposed for
+  promotion. Needs a provider that knows the verdict (owm after 0.2.5).
+- The artifact reference named three different schema versions; two evals shared an ID.
+- The guidance limit rises from 13,100 to 14,600 words (largest file 2,400 to 2,600),
+  checked by running old and new guides on the same scenarios.
+
 ## v1.0.0rc17
 
 Workers get whole memory lessons in a compact pack, and memory delivery holds up

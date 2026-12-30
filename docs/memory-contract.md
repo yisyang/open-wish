@@ -144,7 +144,7 @@ before its first change, without sending it again.
 | `change.disposed` | `ow clean` | handoff requirement → destinations, so memory anchored to the change can move to retained files |
 | `recall.served` | each successful recall | request digest, emitted item IDs and final ranks, intent, `change` / `task`; optional surface, group and size fields below |
 | `observation` | `ow memory note` | see below |
-| `feedback` | `ow memory feedback` | item, `helpful / misleading / wrong`, reason |
+| `feedback` | `ow memory feedback` | item, `helpful / misleading / wrong / merged`, reason, and with `merged` the newer item as `into` |
 | `resolution` | `ow memory resolve` | proposal, `promoted / rejected`, destination path |
 
 Events carry IDs, digests, statuses and repository-relative paths. Apart from
@@ -295,6 +295,7 @@ OW defines the signals; the provider chooses the update rule.
 | A check that the item warned about passes after recall | `check.result` | weak + |
 | A plan miss whose anchors overlap with the item's | `observation` (plan-miss) | − for the item if it was served, + for the miss as a lesson |
 | Explicit feedback | `feedback` | `helpful` +, `misleading` −, `wrong`: contested at once; an item flagged `misleading` or `wrong` after it was served to a change earns nothing from that change's success |
+| A lesson merged into a newer one | `feedback` (`merged`, `into`) | the old one is archived, not contested; the newer one takes over its evidence and counts its occasions for promotion |
 | A round lesson kept or reverted | `observation` (round-lesson with `refers` and `outcome`) | + / − |
 
 Fast-forward closure counts as acceptance only for signals about execution, such as

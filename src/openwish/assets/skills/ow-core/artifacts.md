@@ -198,7 +198,7 @@ ow memory disable | remove --yes | remove --keep-data
 ow context C-001 --linked --recall ["QUERY"] --intent implement
 ow recall [IDS] [--query Q] [--file PATH]... [--intent I] [--json]
 ow memory note --kind KIND [--about PATH]... [--need N] [--change C] "TEXT"
-ow memory feedback ITEM helpful|misleading|wrong [--reason "..."]
+ow memory feedback ITEM helpful|misleading|wrong [--reason "..."] | ITEM merged --into NEWER
 ow memory proposals | resolve P --promoted-to PATH | resolve P --rejected
 ow memory forget ITEM... | --about PATH | --change C | --all --yes
 ow memory status | export [--out FILE]
@@ -240,7 +240,7 @@ files.
 
 ## Configuration and installation
 
-`config.json`: `version: 8`, `product`, `needs_token_budget` (default 24000, a soft
+`config.json`: `version: 9`, `product`, `needs_token_budget` (default 24000, a soft
 target that warns at 80%), `source_hard_limit` (default 0 = off),
 `successors_wait_for` (`review`, the default, or `acceptance`), `factory_closure`
 (default `false`), `presets` (Presets
@@ -256,5 +256,5 @@ releases), which are silent; every exception warns once its file is gone. Only a
 Reinitializing keeps project knowledge and policy, upgrades older skills and asks
 before downgrades; `ow skills --harness NAME` uses the same installer.
 
-`ow init` migrates schemas 4–6 to 7, keeping project text and reviews; other
+`ow init` migrates older schemas to the current one, keeping project text and reviews; other
 commands on an older schema ask for it.

@@ -21,7 +21,10 @@ change that covers the ask.
 2. **Pick ready work** in list order. Read its acceptance and motivating needs,
    retrieve the rule files `ow context` lists (it does not load them), and inspect
    the code. If finishing would require inventing product policy, resolve that
-   first (Task sizing in `ow-plan`). Run `ow task C-001/T-001 in-progress`. Ready
+   first (Task sizing in `ow-plan`). Run `ow task C-001/T-001 in-progress`.
+   **Compare the task with the code before building.** If it names something that is not
+   there, breaks a need, or a clearly smaller design gives the same result, object with
+   file, line and your design before writing it. Ready
    investigations in other changes are planning: take them too, within the
    in-flight limit of Discover ahead of delivery in `ow-plan`. Each ends with
    findings in their retained home, or `blocked` with its question.
@@ -57,5 +60,21 @@ change that covers the ask.
    unfinished work to look complete.
 8. **Review.** When work is complete, continue into `ow-review` without asking. A
    worker in a coordinated round submits and reports instead (`ow-coordinate` step 3).
+
+## Diagnose before retrying
+
+After a second failure that looks alike, stop editing. Read the failing log and the
+diff yourself; a summary repeats its author's assumption. Ask in this order:
+
+1. **Is it still what the human asked for?** If not, drop it.
+2. **What fails:** the product, the test's setup, its expectation, a temporary probe, the
+   design, or a new path that quietly falls back to the old one? Delete a test that would
+   catch nothing credible.
+3. **What is the smallest piece** that shows the cause? Repeat only that step, on joined
+   code when several parts meet there.
+
+Write the cause and what supports it before the next edit. With a known cause and
+unchanged intent, go on. A design cause goes to Reconcile the plan in `ow-plan`; a cause
+met before gets a prevention (Learn from the round in `ow-coordinate`), not another patch.
 
 Lead updates with **need → outcome → evidence**; task IDs support, not replace, that.

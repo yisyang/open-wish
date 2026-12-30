@@ -769,6 +769,13 @@ class CommandTests(MemoryCase):
             with self.subTest(message=message):
                 self.assertIn(message, self.cli("memory", "note", *arguments, success=False).stderr)
 
+    def test_merged_names_the_item_that_now_says_it(self):
+        self.enable()
+        self.cli("memory", "feedback", "m-1", "merged", "--into", "m-2")
+        self.assertEqual([e["data"]["into"] for e in self.events() if e["type"] == "feedback"], ["m-2"])
+        for wrong in (["merged"], ["wrong", "--into", "m-2"]):
+            self.assertIn("--into", self.cli("memory", "feedback", "m-1", *wrong, success=False).stderr)
+
     def test_feedback_is_queued_when_the_provider_is_down(self):
         self.fixture()
         project = self.enable()["project"]

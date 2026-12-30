@@ -139,6 +139,7 @@ def add_memory_parser(commands):
     feedback.add_argument("item")
     feedback.add_argument("verdict", choices=memory.VERDICTS)
     feedback.add_argument("--reason", default="")
+    feedback.add_argument("--into", metavar="ID", help="With merged: the newer item that now says it")
     forget = sub.add_parser("forget", help="Delete memory for good")
     forget.add_argument("ids", nargs="*")
     forget.add_argument("--about", metavar="PATH")
@@ -213,7 +214,10 @@ def memory_command(root, args):
         elif command == "feedback":
             if not memory.ITEM_ID.fullmatch(args.item) or len(args.reason) > memory.MAX_TEXT:
                 raise WishError("Feedback needs a recalled item ID and a reason of at most 1000 characters.")
-            event = ("feedback", {}, {"item": args.item, "verdict": args.verdict, "reason": args.reason})
+            if (args.verdict == "merged") != bool(args.into) or (args.into and not memory.ITEM_ID.fullmatch(args.into)):
+                raise WishError("merged goes together with --into ID, the item that now says it.")
+            event = ("feedback", {}, {"item": args.item, "verdict": args.verdict, "reason": args.reason,
+                                      **({"into": args.into} if args.into else {})})
         else:
             destination = args.promoted_to
             if destination is not None:

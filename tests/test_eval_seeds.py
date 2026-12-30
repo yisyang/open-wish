@@ -47,6 +47,7 @@ class EvalSeedTests(unittest.TestCase):
         core = [item["id"] for item in runner.load_evals([])]
         everything = [item["id"] for item in runner.load_evals([], full=True)]
         self.assertTrue(core and set(core) < set(everything))
+        self.assertEqual(len(everything), len(set(everything)), "two evals share an ID, so --ids and folders mix them up")
         self.assertTrue(any("scenario" in item for item in runner.load_evals([])), "core keeps an executable scenario")
 
 

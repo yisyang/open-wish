@@ -94,6 +94,23 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
   `ow-plan`). Otherwise stop correcting after two blocked re-reviews: split or
   re-plan it, or present the recurring finding to the human as a blocker.
 
+## Fresh reader
+
+Whoever wrote a plan, design or brief repeats their own assumptions when checking it. A
+**fresh reader** is a new session that wrote none of it. Use one where a wrong direction
+is costly to learn late: a plan or design with a commitment point, a coordinated round's
+instructions before they are sent, and a round that runs for hours.
+
+- **Give** it the human's own words, the text exactly as its receiver gets it, and the
+  repository; leave out your reasons, doubts and expected findings.
+- **Ask** what following the text literally produces and whether the human asked for that;
+  which named files, commands, callers or data are missing or behave otherwise; which
+  result no check shows; what is not needed. A few findings that change the result, each
+  with evidence; "nothing found" is a good answer.
+- **Use** its report as advice: check each finding in the files, fix the true ones, note
+  why others fall. It adds no approval step and never replaces a change's independent
+  review.
+
 ## Safe to forget
 
 Before passing, every material requirement or decision this change introduced has

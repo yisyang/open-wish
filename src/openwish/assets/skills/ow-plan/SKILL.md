@@ -27,7 +27,10 @@ Load `ow-core`, then read `openwish/policy.md` and the affected source and tests
 5. **Challenge the plan.** Name the strongest plausible reason it would fail: a
    capability nobody provides, a later need it would force rework for, an unchecked
    assumption, an environment nobody has accessed, a surface the human has not
-   seen. Repair the plan, or add an investigation (Discover ahead of delivery below).
+   seen. Open the files the plan rests on: trace each value from where it is written to
+   where it is read, and every caller, trigger and link of what changes. Repair the
+   plan, or add an investigation (Discover ahead of delivery below). A plan with a
+   commitment point also gets a fresh reader (`ow-review`).
 6. **Stop or continue.** Plan-only requests present the increments, approach, tasks
    and open questions, then stop. Otherwise, if authority or a consequential choice
    is missing, ask once (Commit progressively below). A question holds only the
@@ -178,8 +181,13 @@ goals.
   could alter them. Stop when the acceptance and required gates pass.
 - Ask what could break, which checks already protect it, and what stays
   unverified.
-- Check at levels that add distinct evidence: need-level outcomes, pure decisions
-  and consequential contracts.
+- **Lowest real level.** Check at levels that add distinct evidence. Reading or
+  arithmetic settles what it can; else test at the lowest level where the result is
+  real: a saved value is not real against an imitated database, and a calculation needs
+  no browser. The acceptance names the level, or says no test is needed.
+- **Ready states.** Start a test from a state the product's own code builds; rows
+  written by hand break rules the product keeps. When setups keep failing, repair the
+  shared start, not each test.
 - Derive expected results from intent, not from the implementation. A harmless
   refactor or a retuned value should leave tests passing; violating a need should
   fail one. Tests read calibration from its home rather than restating values.
@@ -222,8 +230,8 @@ goals.
   `ow-align`), keep only the quote check. Reviews cite its passing run instead of
   recomputing by hand.
 - **Fix the bar when planning.** Each task's acceptance names the checks that settle
-  it, with commands and thresholds where running cost, timing or recovery matter.
-  Reviews judge against them (Blocking findings in `ow-review`). Acceptance never
+  it, with commands. Efficiency is stated as the least total work for the same result; a
+  number is a bar only where passing it does harm, and names that harm. Reviews judge against them (Blocking findings in `ow-review`). Acceptance never
   asks for repeated runs or case grids.
 - Keep routine verification under five minutes and name any slower checks needed.
   A change that edits code deletes or merges the tests there that protect no

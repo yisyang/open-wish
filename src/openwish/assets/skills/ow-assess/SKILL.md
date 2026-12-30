@@ -8,7 +8,8 @@ description: Assess whether an OW product's needs and change sequence are ready 
 Load `ow-core`, read `openwish/policy.md` and run `ow context`, `ow ready` and `ow trace`; use
 `ow graph --json` to find related needs. Read the referenced rule docs and the
 code, checks and setup that already exist. A passing `ow check` is structure, not
-readiness. Scale the pass to the plan: a three-change sequence needs minutes.
+readiness. Scale the pass to the plan: a three-change sequence needs minutes. Whoever
+wrote a long plan has a fresh reader (`ow-review`) do steps 2 and 3.
 
 1. **Fix the horizon.** What should be deliverable: the next change, a pilot, the
    whole ask? Use the human's statement, or assume the nearest milestone the
@@ -32,7 +33,8 @@ readiness. Scale the pass to the plan: a three-change sequence needs minutes.
    three most plausible causes, each traced to a finding. Prefer causes that
    structural checks cannot see, such as the human rejecting the first look at a
    surface nobody previewed (Unseen surfaces in `ow-plan`), or an expensive
-   investigation built on a question nobody asked (Costly investigations).
+   investigation built on a question nobody asked (Costly investigations), or a cause
+   that earlier work already met and only wrote down.
 4. **Queue discovery** (Discover ahead of delivery in `ow-plan`): each consequential
    unknown with what depends on it, its commitment point, whether it is reversible,
    and the last point it can be learned. Rank by the cost of learning late.
