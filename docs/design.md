@@ -93,7 +93,8 @@ submodules, including staged gitlinks and checked-out revisions); non-Git projec
 walk the filesystem. Build and dependency directories and symlinks are excluded.
 Missing, conflicted or uninspectable components produce warnings and prevent a fresh
 passing review or closure. Recording a review, closing a batch, cleaning a batch and
-each status/summary projection take one repository snapshot per command.
+each status/summary projection take one repository snapshot per command and hash
+each product file once for it, however many reviews they check.
 
 Passing requires all tasks done, at least one check, and a nonempty handoff with no
 `unresolved` items. Handoff items have exactly `requirement`, `disposition`

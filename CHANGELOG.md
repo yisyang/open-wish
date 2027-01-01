@@ -5,9 +5,10 @@ Release notes for OpenWish, newest first. Update this file for every release.
 ## Unreleased
 
 - `ow outdated --since REV` lists the memory notes and guide passages a change may have made
-  untrue, for whoever reviews it or for a tool that asks a model. Notes need a provider with
+  untrue, for consolidation or for a tool that asks a model. Notes need a provider with
   the `affected` capability.
 - `ow memory feedback ID outdated` archives a note that was right until the product changed.
+- A command that checks several reviews reads each product file once, not once per review.
 
 ## v1.0.0rc18
 
