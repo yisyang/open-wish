@@ -116,6 +116,15 @@ files that still mention a removed change ID. Closed reviews are historical; lat
 code edits do not block cleanup. Multi-file operations are preflighted, not
 transactional; each file write is atomic.
 
+## Outdated knowledge
+
+`outdated.py` lists what a change may have made untrue, from the diff since a commit: the
+memory notes the provider ties to its files, and the 15 guide paragraphs (docs folders,
+entry files and documents a need cites; no dated records) that share the most telling
+words with one changed file. Words are compared per file, because in a large change the
+words of one file drown in the rest. It calls no model and decides nothing: age, rewrites
+and missing files alone are poor signs that a note is wrong.
+
 ## Trace
 
 `trace.py` scans code, test and doc files (not `openwish/` or installed guidance) for

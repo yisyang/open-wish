@@ -223,6 +223,7 @@ ow context C-001 --linked   # linked and related needs in full, the rest by titl
 ow section PATH[#anchor]... # a Markdown doc's outline with sizes, or the named sections
 ow graph [N-001] [--json]   # recorded need relations and their endpoints
 ow trace [N-001] [--json]   # need → files and tests that mention the need ID
+ow outdated --since REV [PATH]... [--json]   # notes and guide passages the change since REV may have made untrue
 ow ready [IDS] [--json]     # ready tasks, blockers and unplanned changes
 ow summary IDS              # need → outcome → evidence, freshness and why a review is stale
 ow check [--json] [--artifacts-only]

@@ -18,6 +18,7 @@ from .scaffold import initialize, new_artifact
 from .sections import read_sections
 from .storage import (SCHEMA_VERSION, WishError, contained, load_project, project_config, project_root,
                       read_json, repository_file)
+from .outdated import outdated_data, outdated_text
 from .terminal import confirm_downgrade, select_harnesses
 from .trace import mentions, reference_warnings, trace_data
 from .validation import knowledge_warnings, validate
@@ -79,6 +80,10 @@ def parser():
     trace = commands.add_parser("trace", help="Derive need → check links from IDs mentioned in code, tests and docs")
     trace.add_argument("selection", nargs="*", help="Need IDs; default all")
     trace.add_argument("--json", action="store_true")
+    outdated = commands.add_parser("outdated", help="List memory notes and guide passages a change may have made untrue")
+    outdated.add_argument("files", nargs="*", help="Look only at the change to these paths; default all")
+    outdated.add_argument("--since", required=True, metavar="REV", help="Branch or commit the change started from")
+    outdated.add_argument("--json", action="store_true")
     section = commands.add_parser("section", help="Outline a Markdown doc with sizes, or print sections named PATH#anchor")
     section.add_argument("targets", nargs="+", metavar="PATH[#anchor]", help="Paths relative to the project root")
     run_one = commands.add_parser("run-check", help="Run one check, keep its log and write a short evidence record")
@@ -472,6 +477,10 @@ def run(args):
             print(f"{'FAIL' if errors else 'PASS'} (structure and budgets): "
                   f"{len(errors)} errors, {len(warnings)} warnings")
         return 1 if errors else 0
+    if args.command == "outdated":
+        data = outdated_data(load_project(root), args.since, args.files)
+        print(json.dumps(data, indent=2, ensure_ascii=False) if args.json else outdated_text(data))
+        return 0
     project = checked_project(root, code=args.command in ("close", "factory-handoff") or
                               (args.command == "record-review" and args.verdict == "pass"))
     if args.command == "status":
