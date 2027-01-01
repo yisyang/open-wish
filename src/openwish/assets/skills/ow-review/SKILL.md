@@ -35,8 +35,6 @@ Load `ow-core`, then read `openwish/policy.md` and the actual diff.
    are findings to remove, not gaps to fill.
 3. **Judge the structure** with the Architecture rubric in `ow-align` on the changed
    paths, including whether module headers and boundary READMEs still describe them.
-   Unless an earlier step did, read what `ow outdated --since BASE` lists against the
-   diff, and correct each guide sentence and memory note that is now false.
 4. **Fix** within authorized intent and rerun affected checks, or, when another
    session will correct the work, return Blocking findings below. Keep unresolved
    manual observations and limitations visible.
