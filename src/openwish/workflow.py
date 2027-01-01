@@ -7,7 +7,8 @@ import json
 from .factory import acceptance_errors, candidate_revision, handoff_data
 from .handoff import handoff_content, validate_handoff
 from .model import MODES, TASK_STATES, change_tasks, review_needs
-from .repository import pin_mismatches, product_tree, project_files, repository_snapshot, tree_changes
+from .repository import (file_digest, pin_mismatches, product_tree, project_files, repository_snapshot,
+                         tree_changes)
 from .storage import WishError, contained, document, read_json, write_json, write_text
 from .trace import CHANGE_ID, text_files
 
@@ -32,25 +33,25 @@ def review_path(project, key):
 
 
 def source_inputs(project, snapshot=None):
-    """One digest of product content and, in a repository, its git tree for naming changes."""
+    """One digest of product content and, in a repository, its git tree for naming changes.
+    Computed once per snapshot, so every review in a command is compared with the same state."""
     snapshot = snapshot or repository_snapshot(project["root"])
+    if "source" in snapshot:
+        return snapshot["source"]
     files, modes = {}, {}
     for path in project_files(project["root"], snapshot):
         relative = path.relative_to(project["root"]).as_posix()
         if relative.startswith("openwish/"):
             continue
-        with path.open("rb") as source:
-            content = hashlib.file_digest(source, "sha256").hexdigest()[:16]
+        content = file_digest(snapshot, path)
         executable = path.stat().st_mode & 0o111
         files[relative] = content + (f"+{executable:o}" if executable else "")
         modes[relative] = "100755" if executable else "100644"
     source = {"digest": source_digest(files),
               "components": component_revisions(snapshot["components"])}
-    # One product tree per snapshot, like the snapshot itself across a projection.
-    if "product_tree" not in snapshot:
-        snapshot["product_tree"] = product_tree(project["root"], modes)
-    tree = snapshot["product_tree"]
-    return {"tree": tree, **source} if tree else source
+    tree = product_tree(project["root"], modes)
+    snapshot["source"] = {"tree": tree, **source} if tree else source
+    return snapshot["source"]
 
 
 def source_digest(files):
@@ -64,7 +65,7 @@ def component_revisions(components):
     return digest({path: record["head"] for path, record in components.items()})
 
 
-def review_inputs(project, key, *, snapshot=None, handoff=()):
+def review_inputs(project, key, *, snapshot, handoff=()):
     """Everything a pending result depends on; any difference makes the review stale."""
     change = project["changes"][key]
     policy = contained(project["root"], "openwish/policy.md")
@@ -79,7 +80,7 @@ def review_inputs(project, key, *, snapshot=None, handoff=()):
                   for nid in review_needs(project, key)},
         "tasks": digest(change_tasks(project, key)),
         "handoff": digest(handoff),
-        "destinations": handoff_content(project, handoff),
+        "destinations": handoff_content(project, handoff, snapshot),
         "config": config_digest(project["config"]),
         "policy": digest(policy.read_text(encoding="utf-8") if policy.exists() else ""),
         "source": source_inputs(project, snapshot),

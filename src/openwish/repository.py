@@ -1,6 +1,7 @@
 """Git-aware product discovery, including component revisions and dirty submodules."""
 
 from contextlib import contextmanager
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -143,6 +144,15 @@ def discover_snapshot(root):
 
     discover(root)
     return {"files": sorted(files), "components": components, "warnings": warnings}
+
+
+def file_digest(snapshot, path):
+    """A file's short content digest, read once per snapshot however many reviews use it."""
+    digests = snapshot.setdefault("digests", {})
+    if path not in digests:
+        with path.open("rb") as source:
+            digests[path] = hashlib.file_digest(source, "sha256").hexdigest()[:16]
+    return digests[path]
 
 
 def pin_mismatches(snapshot):

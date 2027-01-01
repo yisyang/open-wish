@@ -93,7 +93,8 @@ submodules, including staged gitlinks and checked-out revisions); non-Git projec
 walk the filesystem. Build and dependency directories and symlinks are excluded.
 Missing, conflicted or uninspectable components produce warnings and prevent a fresh
 passing review or closure. Recording a review, closing a batch, cleaning a batch and
-each status/summary projection take one repository snapshot per command.
+each status/summary projection take one repository snapshot per command and hash
+each product file once for it, however many reviews they check.
 
 Passing requires all tasks done, at least one check, and a nonempty handoff with no
 `unresolved` items. Handoff items have exactly `requirement`, `disposition`
@@ -115,6 +116,15 @@ successors and retained reviews that cite the batch, and warns about retained te
 files that still mention a removed change ID. Closed reviews are historical; later
 code edits do not block cleanup. Multi-file operations are preflighted, not
 transactional; each file write is atomic.
+
+## Outdated knowledge
+
+`outdated.py` lists what a change may have made untrue, from the diff since a commit: the
+memory notes the provider ties to its files, and the 15 guide paragraphs (docs folders,
+entry files and documents a need cites; no dated records) that share the most telling
+words with one changed file. Words are compared per file, because in a large change the
+words of one file drown in the rest. It calls no model and decides nothing: age, rewrites
+and missing files alone are poor signs that a note is wrong.
 
 ## Trace
 

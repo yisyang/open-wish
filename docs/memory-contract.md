@@ -92,6 +92,12 @@ for a server.
 | `resolve` | `ow memory resolve` | 5 s | queued as an event |
 | `export` | `ow memory export` | none | error |
 | `status` | `ow memory status` | 5 s | reported |
+| `affected` (optional capability) | `ow outdated` | 10 s | no notes are listed, with a warning |
+
+`affected` takes `{changed[], removed[], limit}`, repository paths a change touched, and
+returns `{items: [{id, kind, text, paths[]}]}`: the notes it would still serve that are
+tied to one of them or name a removed file, those about a removed file first. Nothing
+says they are untrue; the reader of the diff decides.
 
 `handshake` returns `{contract, provider, version, capabilities[], model_calls:
 bool, data_leaves_machine: bool}`. OW refuses a provider with a different major
@@ -144,7 +150,7 @@ before its first change, without sending it again.
 | `change.disposed` | `ow clean` | handoff requirement → destinations, so memory anchored to the change can move to retained files |
 | `recall.served` | each successful recall | request digest, emitted item IDs and final ranks, intent, `change` / `task`; optional surface, group and size fields below |
 | `observation` | `ow memory note` | see below |
-| `feedback` | `ow memory feedback` | item, `helpful / misleading / wrong / merged`, reason, and with `merged` the newer item as `into` |
+| `feedback` | `ow memory feedback` | item, `helpful / misleading / wrong / merged / outdated`, reason, and with `merged` the newer item as `into` |
 | `resolution` | `ow memory resolve` | proposal, `promoted / rejected`, destination path |
 
 Events carry IDs, digests, statuses and repository-relative paths. Apart from
@@ -296,6 +302,7 @@ OW defines the signals; the provider chooses the update rule.
 | A plan miss whose anchors overlap with the item's | `observation` (plan-miss) | − for the item if it was served, + for the miss as a lesson |
 | Explicit feedback | `feedback` | `helpful` +, `misleading` −, `wrong`: contested at once; an item flagged `misleading` or `wrong` after it was served to a change earns nothing from that change's success |
 | A lesson merged into a newer one | `feedback` (`merged`, `into`) | the old one is archived, not contested; the newer one takes over its evidence and counts its occasions for promotion |
+| A note that was right until the product changed | `feedback` (`outdated`) | archived with its evidence unchanged, not contested |
 | A round lesson kept or reverted | `observation` (round-lesson with `refers` and `outcome`) | + / − |
 
 Fast-forward closure counts as acceptance only for signals about execution, such as

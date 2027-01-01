@@ -138,6 +138,10 @@ class WorkflowTests(ProjectCase):
                     patch("openwish.workflow.repository_snapshot", wraps=repository_snapshot) as workflow:
                 project_view()
                 self.assertEqual(views.call_count + workflow.call_count, 1)
+        # Nor does a second review read the product files again.
+        with patch("openwish.workflow.project_files", wraps=project_files) as listed:
+            self.assertEqual({c["review"] for c in status_data(self.project())["changes"]}, {"fresh"})
+            self.assertEqual(listed.call_count, 1)
         (self.root / "app.py").write_text("# changed after the first projection\n", encoding="utf-8")
         self.assertEqual({c["review"] for c in status_data(self.project())["changes"]}, {"stale"})
 

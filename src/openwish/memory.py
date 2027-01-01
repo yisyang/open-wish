@@ -34,11 +34,11 @@ from .storage import WishError, contained, read_json, write_json
 
 CONTRACT = 1
 TIMEOUTS = {"handshake": 3, "ingest": 5, "recall": 10, "feedback": 5, "forget": 10, "proposals": 5,
-            "resolve": 5, "export": None, "status": 5}
+            "resolve": 5, "export": None, "status": 5, "affected": 10}
 SCOPES = ("local", "team")
 INTENTS = ("intake", "design", "plan", "implement", "review", "coordinate", "adhoc")
 KINDS = ("pitfall", "tool-quirk", "context-hint", "plan-miss", "round-lesson", "preference")
-VERDICTS = ("helpful", "misleading", "wrong", "merged")
+VERDICTS = ("helpful", "misleading", "wrong", "merged", "outdated")
 STATUSES = ("active", "stale", "contested", "pointer")
 MAX_TEXT = 1000
 DEFAULT_BUDGET = 4000
@@ -632,6 +632,15 @@ def validate_recall(project, response, request, linked, retrieve, snapshot, surf
                          if key in provider and (provider[key] is None or inline(provider[key]))},
             "budget_tokens": budget, "estimated_tokens": spent, "note": NOTE}
     return RecallDisplay(data, text), len(items) + len(library), footprint
+
+
+def listed_note(row):
+    """A note safe to print. Its paths may be gone: that is why it is listed."""
+    return (isinstance(row, dict) and isinstance(row.get("id"), str) and bool(ITEM_ID.fullmatch(row["id"]))
+            and row.get("kind") in KINDS and isinstance(row.get("text"), str) and bool(row["text"].strip())
+            and len(row["text"]) <= MAX_TEXT + 200
+            and all(inline(line.replace("\t", "")) for line in normalize_lines(row["text"]).split("\n"))
+            and isinstance(row.get("paths"), list) and all(inline(path) for path in row["paths"]))
 
 
 def recall_extras(response, files, retrieve):

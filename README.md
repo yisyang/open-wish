@@ -142,6 +142,7 @@ ow run-check --name unit --evidence ../evidence -- python -m unittest   # full l
 ow ready C-001                       # ready tasks, blockers, unplanned changes
 ow task C-001/T-001 done --evidence "tests/test_export.py: 4 passed"
 ow trace N-001                       # tests and files that mention N-001
+ow outdated --since main              # notes and guide passages this work may have made untrue
 ow record-review C-001 --summary "Reconciliation no longer needs row copying" \
   --check "python -m unittest: 12 passed" --handoff /tmp/ow-handoff.json
 ow summary C-001                     # need → outcome → evidence; why a review is stale

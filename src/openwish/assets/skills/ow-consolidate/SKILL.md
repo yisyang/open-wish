@@ -27,6 +27,9 @@ Load `ow-core`, read `openwish/policy.md` and run `ow status` and `ow context`. 
    its decisions, rules and worked examples, since code now carries the rest.
    Investigation evidence worth keeping goes to a dated evidence doc (Where
    knowledge lives in `ow-core`).
+   Unless the project has a keeper for it, read what `ow outdated --since BASE` lists against the code, and correct each
+   guide sentence and memory note that is now false. Nobody
+   implementing or reviewing a change needs to.
 4. **Preview, then clean:** `ow clean C-001 --dry-run`, then `ow clean C-001`. Resolve
    what preflight reports: move useful unknown files deliberately; reconcile
    reviews that cite the batch and retained mentions of the change ID; replace a

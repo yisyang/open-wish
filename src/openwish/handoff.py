@@ -1,8 +1,6 @@
 """Disposable requirement-to-result assessments and retained destination checks."""
 
-import hashlib
-
-from .repository import project_files
+from .repository import file_digest, project_files
 from .storage import WishError, repository_file
 
 DISPOSITIONS = {"implemented", "retained", "deferred", "superseded", "unresolved"}
@@ -46,10 +44,7 @@ def validate_handoff(project, key, assessment, *, passing=True, destinations=Tru
                 raise WishError(f"Implemented behavior needs product files, not OW records: {relative}")
 
 
-def handoff_content(project, assessment):
+def handoff_content(project, assessment, snapshot):
     """Include cited future work in freshness without fingerprinting every other plan."""
-    content = {}
-    for relative in sorted({p for item in assessment for p in item["destinations"]}):
-        with repository_file(project["root"], relative).open("rb") as source:
-            content[relative] = hashlib.file_digest(source, "sha256").hexdigest()[:16]
-    return content
+    return {relative: file_digest(snapshot, repository_file(project["root"], relative))
+            for relative in sorted({p for item in assessment for p in item["destinations"]})}
